@@ -7,6 +7,7 @@ import ForestDusk from "../components/ForestDusk.jsx";
 import EscapeIsland from "../escapeIsland/EscapeIsland.jsx";
 import Clockwork from "../clockwork/Clockwork.jsx";
 import LostExpedition from "../lostExpedition/LostExpedition.jsx";
+import GrandTheftDaddy from "../grandTheftDaddy/GrandTheftDaddy.jsx";
 import { UI } from "../utils/uiThemeTokens.js";
 
 const PAGE_TEXT = UI.pageText;
@@ -91,6 +92,10 @@ function SandpitMenu({ onPick }) {
         <div style={{ fontSize: "1.2rem", fontWeight: 750, letterSpacing: "0.02em", lineHeight: 1.25 }}>The Lost Expedition</div>
         <div style={{ marginTop: 6, fontSize: "0.82rem", opacity: 0.72 }}>A jungle adventure</div>
       </button>
+      <button type="button" style={{ ...optionStyle, borderColor: "rgba(220, 90, 70, 0.8)" }} onClick={() => onPick("grandTheftDaddy")}>
+        <div style={{ fontSize: "1.2rem", fontWeight: 750, letterSpacing: "0.02em", lineHeight: 1.25 }}>Grand Theft Daddy</div>
+        <div style={{ marginTop: 6, fontSize: "0.82rem", opacity: 0.72 }}>Coming soon</div>
+      </button>
     </div>
   );
 }
@@ -114,6 +119,7 @@ export default function Sandpit() {
       {mode === "island" ? <EscapeIsland onExit={() => setMode(null)} /> : null}
       {mode === "clockwork" ? <Clockwork onExit={() => setMode(null)} /> : null}
       {mode === "expedition" ? <LostExpedition onExit={() => setMode(null)} /> : null}
+      {mode === "grandTheftDaddy" ? <GrandTheftDaddy onExit={() => setMode(null)} /> : null}
       <div style={{ position: "absolute", top: 16, left: 16, zIndex: 5, display: "flex", gap: 8 }}>
         <Link to="/projects" style={hudButtonStyle}>
           Back to Projects

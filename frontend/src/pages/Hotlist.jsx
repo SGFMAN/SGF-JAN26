@@ -67,6 +67,20 @@ function normalizeHotlistProjectStream(s) {
   return t;
 }
 
+/** Display-only: Australian-style XXXX XXX XXX when there are 10 digits. */
+function formatHotlistPhoneDisplay(raw) {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return "";
+  let digits = trimmed.replace(/\D/g, "");
+  if (digits.startsWith("61") && digits.length === 11) {
+    digits = `0${digits.slice(2)}`;
+  }
+  if (digits.length === 10) {
+    return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+  }
+  return trimmed;
+}
+
 function isGreenStreamHotlistItem(item) {
   const st = normalizeHotlistProjectStream(item?.stream);
   if (!st) return false;
@@ -1288,7 +1302,7 @@ export default function Hotlist() {
 
     const streamVal = item.stream || "";
     const streamKnown = hotlistProjectStreamOptions.includes(streamVal);
-    const phoneDisplay = (item.phone || "").trim() || "No Number Exists";
+    const phoneDisplay = formatHotlistPhoneDisplay(item.phone) || "No Number Exists";
     const contactParts = [
       (item.client_name || "").trim(),
       (item.email || "").trim(),

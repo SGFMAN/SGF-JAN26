@@ -1,0 +1,5 @@
+pajero.glb — generated from the project owner's photo via Tencent Hunyuan3D-2
+(https://huggingface.co/spaces/tencent/Hunyuan3D-2). Source photo: ref-pajero.jpg
+(white Gen-3 Mitsubishi Pajero, SA plate S 107-CDY).
+
+grass.jpg / sky.hdr — Poly Haven CC0 (see textures/grandTheftDaddy/LICENSE if present).
