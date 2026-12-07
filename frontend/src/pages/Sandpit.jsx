@@ -66,7 +66,7 @@ function SandpitMenu({ onPick }) {
           The Little Lad
         </div>
         <div style={{ marginTop: 6, fontSize: "0.82rem", opacity: 0.72 }}>
-          Preview &amp; send as a Christmas gift
+          Christmas gift toy
         </div>
       </button>
     </div>

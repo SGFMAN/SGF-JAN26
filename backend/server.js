@@ -5272,6 +5272,14 @@ app.post("/api/messages", async (req, res) => {
     return res.status(400).json({ error: "Cannot message yourself" });
   }
 
+  // Little Lad gift messages are admin-only (UI hide is not enough).
+  if (body.includes("[[SGF_GIFT:LITTLE_LAD]]")) {
+    const isAdmin = await isAdminRequest(req);
+    if (!isAdmin) {
+      return res.status(403).json({ error: "Admin access required to send gifts" });
+    }
+  }
+
   try {
     const userCheck = await pool.query(`SELECT id FROM users WHERE id = $1`, [toUserId]);
     if (userCheck.rows.length === 0) {
