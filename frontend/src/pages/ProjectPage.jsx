@@ -658,7 +658,7 @@ export default function ProjectPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name: projectName,
-        status: "Pre-Engagement Phase",
+        status: "Sold",
         suburb: formData.suburb || null,
         street: formData.street || null,
         state: formData.state || null,

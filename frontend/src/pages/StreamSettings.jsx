@@ -217,6 +217,7 @@ const GENERAL_DRAWINGS_SECTIONS = [
   { id: "salesNotes", title: "Sales Notes", kind: "fromTo", rootKey: "salesNotes" },
   { id: "conceptApproved", title: "Concept Approved", kind: "fromTo", rootKey: "conceptApproved" },
   { id: "wdsApproved", title: "WDs Approved", kind: "fromToExtra", rootKey: "wdsApproved" },
+  { id: "postApproved", title: "Post Approval", kind: "fromToExtra", rootKey: "postApproved" },
 ];
 
 function defaultGeneralDrawingsSectionOpen() {
@@ -244,7 +245,7 @@ function emptyGeneralDrawingsRoot(rootKey) {
   if (rootKey === "drawingsUpload") {
     return { vic: defaultDrawingsUploadBranch(), qld: defaultDrawingsUploadBranch() };
   }
-  if (rootKey === "wdsApproved") {
+  if (rootKey === "wdsApproved" || rootKey === "postApproved") {
     return { vic: defaultDrawingsWdsApprovedBranch(), qld: defaultDrawingsWdsApprovedBranch() };
   }
   return { vic: defaultDrawingsFromToBranch(), qld: defaultDrawingsFromToBranch() };
@@ -252,7 +253,9 @@ function emptyGeneralDrawingsRoot(rootKey) {
 
 function normalizeGeneralDrawingsBranch(rootKey, raw) {
   if (rootKey === "drawingsUpload") return normalizeDrawingsUploadBranch(raw);
-  if (rootKey === "wdsApproved") return normalizeDrawingsWdsApprovedBranch(raw);
+  if (rootKey === "wdsApproved" || rootKey === "postApproved") {
+    return normalizeDrawingsWdsApprovedBranch(raw);
+  }
   return normalizeDrawingsFromToBranch(raw);
 }
 

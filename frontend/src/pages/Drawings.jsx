@@ -44,6 +44,8 @@ import { replaceContractAndColorStatusTokens } from "../utils/designPhaseStatusT
 import {
   resolveConceptApprovedFrom,
   resolveConceptApprovedToEmails,
+  resolvePostApprovedFrom,
+  resolvePostApprovedToEmails,
   resolveWdsApprovedFrom,
   resolveWdsApprovedToEmails,
   resolveDesignToSalespersonFrom,
@@ -475,7 +477,7 @@ export default function Drawings({
   const [emailDrawingsFlowKind, setEmailDrawingsFlowKind] = useState("client");
   /** VIC SMTP from-address choices for Send Drawings to.. (Primary / Secondary / VIC - SMTP) */
   const [vicSmtpFromOptions, setVicSmtpFromOptions] = useState([]);
-  const [emailPreviewType, setEmailPreviewType] = useState(null); // "drafting" | "sales" | "concept_approval" | "working_approval"
+  const [emailPreviewType, setEmailPreviewType] = useState(null); // "drafting" | "sales" | "concept_approval" | "working_approval" | "post_approval"
   const [showDraftspersonRequiredModal, setShowDraftspersonRequiredModal] = useState(false);
   const [pendingPdfFile, setPendingPdfFile] = useState(null);
   const [draftspersonModalChoice, setDraftspersonModalChoice] = useState(DRAFTSPERSON_UNASSIGNED);
@@ -1148,43 +1150,45 @@ export default function Drawings({
       console.warn("Could not load settings for approval email preview:", e);
     }
 
-    const isConcept = kind === "concept";
     let previewFrom = "";
     let previewToList = [];
+    let templateName = "";
+    let previewType = "";
+    let settingsSectionLabel = "";
 
-    if (isConcept) {
+    if (kind === "concept") {
       previewFrom = resolveConceptApprovedFrom(settingsData, project, "");
       previewToList = resolveConceptApprovedToEmails(settingsData, project, []);
-      if (!previewFrom || !String(previewFrom).trim()) {
-        alert(
-          "No sender email in General → Drawings → Concept Approved — From. Configure Settings → Email Settings → General → Drawings."
-        );
-        return;
-      }
-      if (!previewToList.length) {
-        alert(
-          "No recipient addresses in General → Drawings → Concept Approved — To. Configure Settings → Email Settings → General → Drawings."
-        );
-        return;
-      }
+      templateName = "DRAWINGS - Concept Approved";
+      previewType = "concept_approval";
+      settingsSectionLabel = "Concept Approved";
+    } else if (kind === "post") {
+      previewFrom = resolvePostApprovedFrom(settingsData, project, "");
+      previewToList = resolvePostApprovedToEmails(settingsData, project, []);
+      templateName = "DRAWINGS - Post Approval";
+      previewType = "post_approval";
+      settingsSectionLabel = "Post Approval";
     } else {
       previewFrom = resolveWdsApprovedFrom(settingsData, project, "");
       previewToList = resolveWdsApprovedToEmails(settingsData, project, []);
-      if (!previewFrom || !String(previewFrom).trim()) {
-        alert(
-          "No sender email in General → Drawings → WDs Approved — From. Configure Settings → Email Settings → General → Drawings."
-        );
-        return;
-      }
-      if (!previewToList.length) {
-        alert(
-          "No recipient addresses in General → Drawings → WDs Approved — To. Configure Settings → Email Settings → General → Drawings."
-        );
-        return;
-      }
+      templateName = "DRAWINGS - WDs Approved";
+      previewType = "working_approval";
+      settingsSectionLabel = "WDs Approved";
     }
 
-    const templateName = isConcept ? "DRAWINGS - Concept Approved" : "DRAWINGS - WDs Approved";
+    if (!previewFrom || !String(previewFrom).trim()) {
+      alert(
+        `No sender email in General → Drawings → ${settingsSectionLabel} — From. Configure Settings → Email Settings → General → Drawings.`
+      );
+      return;
+    }
+    if (!previewToList.length) {
+      alert(
+        `No recipient addresses in General → Drawings → ${settingsSectionLabel} — To. Configure Settings → Email Settings → General → Drawings.`
+      );
+      return;
+    }
+
     const template = Array.isArray(templates) ? templates.find((t) => t?.name === templateName) : null;
     if (!template) {
       alert(`Email template "${templateName}" not found. Please create it in Settings → Email Templates.`);
@@ -1232,7 +1236,7 @@ export default function Drawings({
     setEmailPreviewBody(
       convertEmailBodyNewlinesToBr(await replaceLoggedInUserEmailTokens(previewBody))
     );
-    setEmailPreviewType(isConcept ? "concept_approval" : "working_approval");
+    setEmailPreviewType(previewType);
     setShowEmailPreviewModal(true);
   }
 
@@ -1283,7 +1287,7 @@ export default function Drawings({
       alert("No drawings have been uploaded yet.");
       return;
     }
-    await applyPostApproval();
+    await openApprovalEmailPreview("post");
   }
 
   async function handleClearDrawingData() {
@@ -3084,7 +3088,9 @@ export default function Drawings({
 
   async function handleSendFromPreview() {
     const isApprovalEmail =
-      emailPreviewType === "concept_approval" || emailPreviewType === "working_approval";
+      emailPreviewType === "concept_approval" ||
+      emailPreviewType === "working_approval" ||
+      emailPreviewType === "post_approval";
     if (isApprovalEmail) {
       const toAddresses = emailPreviewTo.split(",").map((a) => a.trim()).filter((a) => a.length > 0);
       const fromForApproval = (emailPreviewFrom || "").trim();
@@ -3119,7 +3125,9 @@ export default function Drawings({
         const approvalOk =
           emailPreviewType === "concept_approval"
             ? await applyConceptApproval()
-            : await applyWorkingDrawingsApproval();
+            : emailPreviewType === "post_approval"
+              ? await applyPostApproval()
+              : await applyWorkingDrawingsApproval();
         if (!approvalOk) return;
 
         alert("Approval email sent successfully!");

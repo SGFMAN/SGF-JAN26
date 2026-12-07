@@ -47,8 +47,8 @@ const navLinkStyle = {
 export function ToolsNavLinks({ activePath }) {
   const location = useLocation();
   const path = activePath || location.pathname;
-  const { isAdmin, hasQuickConcept } = useToolsAccess();
-  const links = visibleToolsLinks({ isAdmin, hasQuickConcept });
+  const { isAdmin } = useToolsAccess();
+  const links = visibleToolsLinks({ isAdmin });
 
   return (
     <>
@@ -92,7 +92,7 @@ export default function ToolsSidebarMenu({ activePath, children, fillHeight = fa
       {children}
       <div style={{ flex: 1 }} />
       <Link
-        to="/projects"
+        to="/settings"
         style={{
           ...navLinkStyle,
           background: WHITE,
@@ -101,7 +101,7 @@ export default function ToolsSidebarMenu({ activePath, children, fillHeight = fa
           boxShadow: "0 2px 4px rgba(50,50,51,.04)",
         }}
       >
-        ← Back to Main
+        ← Back to Settings
       </Link>
     </div>
   );

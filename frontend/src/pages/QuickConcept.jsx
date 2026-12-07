@@ -4,7 +4,7 @@ import L from "leaflet";
 import { MapContainer, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { jsPDF } from "jspdf";
-import ToolsSidebarMenu from "../components/ToolsSidebarMenu";
+import SalesSidebarMenu from "../components/SalesSidebarMenu";
 import { MapBasemapTileLayer } from "../components/MapBasemapControls";
 import EasementsLayer from "../components/EasementsLayer";
 import useAppLogo from "../hooks/useAppLogo.js";
@@ -16629,7 +16629,7 @@ export default function QuickConcept() {
           flexShrink: 0,
         }}
       >
-        <RouterLink to="/projects" style={{ position: "absolute", left: "40px", cursor: "pointer" }}>
+        <RouterLink to="/menu/sales" style={{ position: "absolute", left: "40px", cursor: "pointer" }}>
           <img src={logo} alt="SGF Logo" style={{ width: "120px", height: "auto" }} />
         </RouterLink>
         <h1
@@ -16657,7 +16657,28 @@ export default function QuickConcept() {
           minHeight: 0,
         }}
       >
-        <ToolsSidebarMenu fillHeight />
+        <div
+          className="sidebar-menu"
+          style={{
+            background: SECTION_GREY,
+            borderRadius: "16px",
+            width: "200px",
+            minWidth: "200px",
+            boxShadow: "0 4px 24px rgba(0,0,0,0.13)",
+            padding: "32px 12px",
+            boxSizing: "border-box",
+            flexShrink: 0,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "stretch",
+            gap: "18px",
+            color: MONUMENT,
+            minHeight: 0,
+            height: "100%",
+          }}
+        >
+          <SalesSidebarMenu />
+        </div>
 
         <div
           className="content-section"

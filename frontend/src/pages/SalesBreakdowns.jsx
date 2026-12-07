@@ -1,19 +1,15 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import useAppLogo from "../hooks/useAppLogo.js";
+import SalesWorkspaceLayout from "../components/SalesWorkspaceLayout";
 import {
   combineSpecCounts,
   computeSalesBreakdowns,
   sumBreakdownRows,
 } from "../utils/salesBreakdownsCompute";
 import { formatSalesTotalsCurrency, getAvailableCalendarYears } from "../utils/salesTotalsCompute";
-import { UI, MENU, STREAM } from "../utils/uiThemeTokens.js";
+import { UI, STREAM } from "../utils/uiThemeTokens.js";
 
 const MONUMENT = UI.textPrimary;
-const SECTION_GREY = UI.panelBg;
-const LIGHT_MONUMENT = UI.pageBg;
 const WHITE = UI.cardBg;
-const PAGE_TEXT = UI.pageText;
 const API_URL = "";
 
 const STATE_STYLE = {
@@ -61,7 +57,6 @@ function CountBlock({ counts, columnTotal }) {
 }
 
 export default function SalesBreakdowns() {
-  const logo = useAppLogo();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -132,160 +127,42 @@ export default function SalesBreakdowns() {
   const cellPad = "2px 6px";
 
   return (
-    <div
-      className="page-container"
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: LIGHT_MONUMENT,
-        display: "flex",
-        flexDirection: "column",
-        overflow: "hidden",
-      }}
-    >
-      <div
-        style={{
-          margin: "6px auto 4px auto",
-          width: "calc(100vw - 48px)",
-          maxWidth: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          position: "relative",
-          padding: "0 24px",
-          boxSizing: "border-box",
-          flexShrink: 0,
-        }}
-      >
-        <Link to="/projects" style={{ position: "absolute", left: "24px", cursor: "pointer" }}>
-          <img src={logo} alt="SGF Logo" style={{ width: "72px", height: "auto" }} />
-        </Link>
-        <h1
-          style={{
-            margin: 0,
-            fontSize: "1.35rem",
-            fontWeight: 700,
-            color: PAGE_TEXT,
-            letterSpacing: "1px",
-          }}
-        >
-          Breakdowns
-        </h1>
-      </div>
-
-      <div
-        className="sections-container"
-        style={{
-          display: "flex",
-          width: "calc(100vw - 48px)",
-          maxWidth: "100%",
-          margin: "0 auto 8px auto",
-          gap: "20px",
-          flex: 1,
-          minHeight: 0,
-          overflow: "hidden",
-        }}
-      >
-        <div
-          className="sidebar-menu"
-          style={{
-            background: SECTION_GREY,
-            borderRadius: "16px",
-            width: "200px",
-            minWidth: "200px",
-            boxShadow: "0 4px 24px rgba(0,0,0,0.13)",
-            padding: "20px 12px",
-            boxSizing: "border-box",
-            flexShrink: 0,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "stretch",
-            gap: "18px",
-            color: MONUMENT,
-            overflow: "hidden",
-          }}
-        >
-          <div style={{ flex: 1 }} />
-          <div
+    <SalesWorkspaceLayout
+      title="Breakdowns"
+      headerExtra={
+        <>
+          <label htmlFor="breakdown-year" style={{ fontSize: "0.95rem", fontWeight: 600, color: MONUMENT }}>
+            Year
+          </label>
+          <select
+            id="breakdown-year"
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(e.target.value)}
             style={{
-              background: MENU.red,
-              borderRadius: "10px",
-              padding: "4px",
-              border: `1px solid ${UI.outline}`,
+              padding: "8px 12px",
+              borderRadius: "8px",
+              border: "none",
+              fontSize: "1rem",
+              fontWeight: 500,
+              color: MONUMENT,
+              background: WHITE,
+              cursor: "pointer",
+              outline: "none",
             }}
           >
-            <Link
-              to="/sales-totals"
-              style={{
-                background: "transparent",
-                color: UI.textSecondary,
-                border: "none",
-                borderRadius: "10px",
-                padding: "8px 8px",
-                fontSize: "0.95rem",
-                fontWeight: 500,
-                textAlign: "center",
-                textDecoration: "none",
-                letterSpacing: "0.5px",
-                cursor: "pointer",
-                lineHeight: "1.4",
-                display: "block",
-              }}
-            >
-              ← Back to Totals
-            </Link>
-          </div>
-        </div>
+            {availableYears.map((year) => (
+              <option key={year} value={year}>
+                {year}
+              </option>
+            ))}
+          </select>
+        </>
+      }
+    >
+      {loading && <p style={{ color: MONUMENT, margin: 0 }}>Loading…</p>}
+      {error && <p style={{ color: "#cc3333", margin: 0 }}>Error: {error}</p>}
 
-        <div
-          className="content-section"
-          style={{
-            background: SECTION_GREY,
-            borderRadius: "18px",
-            flex: 1,
-            minWidth: 0,
-            minHeight: 0,
-            boxShadow: "0 4px 24px rgba(0,0,0,0.10)",
-            padding: "8px 10px",
-            boxSizing: "border-box",
-            overflow: "hidden",
-            color: MONUMENT,
-            display: "flex",
-            flexDirection: "column",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px", flexShrink: 0 }}>
-            <label htmlFor="breakdown-year" style={{ fontSize: "0.95rem", fontWeight: 600, color: MONUMENT }}>
-              Year
-            </label>
-            <select
-              id="breakdown-year"
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(e.target.value)}
-              style={{
-                padding: "6px 10px",
-                borderRadius: "8px",
-                border: "none",
-                fontSize: "0.95rem",
-                fontWeight: 500,
-                color: MONUMENT,
-                background: WHITE,
-                cursor: "pointer",
-                outline: "none",
-              }}
-            >
-              {availableYears.map((year) => (
-                <option key={year} value={year}>
-                  {year}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {loading && <p style={{ color: MONUMENT, margin: 0 }}>Loading…</p>}
-          {error && <p style={{ color: "#cc3333", margin: 0 }}>Error: {error}</p>}
-
-          {!loading && !error && breakdown && (
+      {!loading && !error && breakdown && (
             <div
               style={{
                 width: "100%",
@@ -412,8 +289,6 @@ export default function SalesBreakdowns() {
               </table>
             </div>
           )}
-        </div>
-      </div>
-    </div>
+    </SalesWorkspaceLayout>
   );
 }

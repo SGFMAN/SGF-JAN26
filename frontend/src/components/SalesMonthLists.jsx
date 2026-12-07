@@ -14,6 +14,7 @@ import { UI } from "../utils/uiThemeTokens.js";
 const MONUMENT = UI.textPrimary;
 const WHITE = UI.cardBg;
 const PAGE_TEXT = UI.pageText;
+const ROW_H = 18;
 
 function getStreamProjects(monthFilteredProjects, stream, streamsCatalog = FALLBACK_STREAMS) {
   return monthFilteredProjects
@@ -49,14 +50,15 @@ function ProjectCell({ project, currentCellColor, hoverColor, suburb, street, pr
         color: MONUMENT,
         fontSize: "0.65rem",
         fontWeight: 400,
-        lineHeight: "18px",
+        lineHeight: `${ROW_H}px`,
         padding: "0 4px",
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
-        border: "1px solid #000000",
         backgroundColor: currentCellColor,
-        height: "18px",
+        height: `${ROW_H}px`,
+        boxSizing: "border-box",
+        minWidth: 0,
         overflow: "hidden",
       }}
       onMouseEnter={
@@ -101,8 +103,6 @@ function StreamGrid({ stream, streamProjects, gridSize, cellColorLight, cellColo
     return sum;
   }, 0);
   const totalCostFormatted = `$${totalCost.toLocaleString()}`;
-  const middleRowCount = gridSize - 2;
-  const borderHeight = middleRowCount * 18 + (middleRowCount - 1);
 
   const allCells = Array.from({ length: gridSize }, (_, i) => {
     if (i === 0) return "HEADING";
@@ -111,32 +111,32 @@ function StreamGrid({ stream, streamProjects, gridSize, cellColorLight, cellColo
   });
 
   return (
-    <div style={{ display: "flex", width: "100%", border: "2px solid #000000" }}>
-      <div style={{ width: "6px", backgroundColor: darkerColor }} />
+    <div
+      style={{
+        display: "flex",
+        width: "100%",
+        maxWidth: "100%",
+        border: "2px solid #000000",
+        boxSizing: "border-box",
+        minWidth: 0,
+        overflow: "hidden",
+      }}
+    >
+      <div style={{ width: "6px", flexShrink: 0, backgroundColor: darkerColor }} />
       <div
         style={{
           flex: 1,
-          display: "grid",
-          gridTemplateRows: `repeat(${gridSize}, 18px)`,
-          gap: "1px",
+          display: "flex",
+          flexDirection: "column",
           minWidth: 0,
-          position: "relative",
+          overflow: "hidden",
         }}
       >
-        <div
-          style={{
-            position: "absolute",
-            top: "19px",
-            left: 0,
-            right: 0,
-            height: `${borderHeight}px`,
-            border: "1px solid #000000",
-            pointerEvents: "none",
-          }}
-        />
         {allCells.map((cell, index) => {
           const isEvenRow = (index - 1) % 2 === 0;
           const currentCellColor = isEvenRow ? cellColorLight : cellColorExtraLight;
+          const isMiddle = index > 0 && index < gridSize - 1;
+          const borderBottom = isMiddle || index === 0 ? "1px solid #000000" : "none";
 
           if (cell === "HEADING") {
             return (
@@ -144,7 +144,8 @@ function StreamGrid({ stream, streamProjects, gridSize, cellColorLight, cellColo
                 key={`heading-${stream}-${index}`}
                 style={{
                   backgroundColor: darkerColor,
-                  height: "18px",
+                  height: `${ROW_H}px`,
+                  boxSizing: "border-box",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -152,9 +153,19 @@ function StreamGrid({ stream, streamProjects, gridSize, cellColorLight, cellColo
                   fontWeight: 600,
                   fontSize: "0.85rem",
                   color: WHITE,
+                  minWidth: 0,
+                  overflow: "hidden",
+                  borderBottom,
+                  flexShrink: 0,
                 }}
               >
-                <span>
+                <span
+                  style={{
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
                   {stream.toUpperCase()} SALES: {streamProjects.length}
                 </span>
               </div>
@@ -166,9 +177,9 @@ function StreamGrid({ stream, streamProjects, gridSize, cellColorLight, cellColo
               <div
                 key={`total-${stream}-${index}`}
                 style={{
-                  borderBottom: "1px solid #000000",
                   backgroundColor: darkerColor,
-                  height: "18px",
+                  height: `${ROW_H}px`,
+                  boxSizing: "border-box",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
@@ -176,6 +187,10 @@ function StreamGrid({ stream, streamProjects, gridSize, cellColorLight, cellColo
                   fontWeight: 700,
                   fontSize: "0.75rem",
                   color: WHITE,
+                  minWidth: 0,
+                  overflow: "hidden",
+                  gap: "4px",
+                  flexShrink: 0,
                 }}
               >
                 <span>TOTAL</span>
@@ -189,9 +204,11 @@ function StreamGrid({ stream, streamProjects, gridSize, cellColorLight, cellColo
               <div
                 key={`empty-${stream}-${index}`}
                 style={{
-                  border: "1px solid #000000",
                   backgroundColor: currentCellColor,
-                  height: "18px",
+                  height: `${ROW_H}px`,
+                  boxSizing: "border-box",
+                  borderBottom,
+                  flexShrink: 0,
                 }}
               />
             );
@@ -199,23 +216,35 @@ function StreamGrid({ stream, streamProjects, gridSize, cellColorLight, cellColo
 
           const project = cell;
           return (
-            <ProjectCell
+            <div
               key={project.id}
-              project={project}
-              currentCellColor={currentCellColor}
-              hoverColor={hoverColor}
-              suburb={(project.suburb || "Unknown Suburb").toUpperCase()}
-              street={project.street || "No address"}
-              projectCost={formatProjectCost(project)}
-              onProjectClick={onProjectClick}
-            />
+              style={{
+                borderBottom,
+                flexShrink: 0,
+                minWidth: 0,
+              }}
+            >
+              <ProjectCell
+                project={project}
+                currentCellColor={currentCellColor}
+                hoverColor={hoverColor}
+                suburb={(project.suburb || "Unknown Suburb").toUpperCase()}
+                street={project.street || "No address"}
+                projectCost={formatProjectCost(project)}
+                onProjectClick={onProjectClick}
+              />
+            </div>
           );
         })}
       </div>
-      <div style={{ width: "6px", backgroundColor: darkerColor }} />
+      <div style={{ width: "6px", flexShrink: 0, backgroundColor: darkerColor }} />
     </div>
   );
 }
+
+/** VIC / QLD lists: heading + up to 30 sale rows + total. */
+const VIC_QLD_MAX_JOBS = 30;
+const VIC_QLD_GRID_SIZE = 2 + VIC_QLD_MAX_JOBS;
 
 /** Green stream grids: heading + ≥5 sale rows + total; grows when sales exceed 5. */
 function greenStreamGridSize(saleCount) {
@@ -224,7 +253,7 @@ function greenStreamGridSize(saleCount) {
 
 /**
  * Monthly sales list grid — same layout as the Sales page (/sales).
- * Always shows SGF - VIC / SGF - QLD and every green stream (min 5 sale rows each).
+ * Always shows SGF - VIC / SGF - QLD (max 30 jobs) and every green stream (min 5 sale rows each).
  */
 export default function SalesMonthLists({ monthFilteredProjects, pageTitle, onProjectClick }) {
   const [streamsCatalog, setStreamsCatalog] = useState(FALLBACK_STREAMS);
@@ -245,11 +274,30 @@ export default function SalesMonthLists({ monthFilteredProjects, pageTitle, onPr
   const column3Streams = greenStreams.slice(0, mid);
   const column4Streams = greenStreams.slice(mid);
 
-  const vicProjects = getStreamProjects(monthFilteredProjects, SGF_VIC_STREAM, streamsCatalog);
-  const qldProjects = getStreamProjects(monthFilteredProjects, SGF_QLD_STREAM, streamsCatalog);
+  const vicProjects = getStreamProjects(monthFilteredProjects, SGF_VIC_STREAM, streamsCatalog).slice(
+    0,
+    VIC_QLD_MAX_JOBS
+  );
+  const qldProjects = getStreamProjects(monthFilteredProjects, SGF_QLD_STREAM, streamsCatalog).slice(
+    0,
+    VIC_QLD_MAX_JOBS
+  );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "8px",
+        width: "100%",
+        maxWidth: "100%",
+        minWidth: 0,
+        minHeight: 0,
+        flex: 1,
+        overflow: "hidden",
+        boxSizing: "border-box",
+      }}
+    >
       {pageTitle ? (
         <h2
           style={{
@@ -258,6 +306,7 @@ export default function SalesMonthLists({ monthFilteredProjects, pageTitle, onPr
             fontWeight: 700,
             color: MONUMENT,
             letterSpacing: "0.5px",
+            flexShrink: 0,
           }}
         >
           {pageTitle}
@@ -266,16 +315,22 @@ export default function SalesMonthLists({ monthFilteredProjects, pageTitle, onPr
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(4, 1fr)",
-          gap: "12px",
+          gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+          gap: "8px",
           alignItems: "flex-start",
+          width: "100%",
+          maxWidth: "100%",
+          minWidth: 0,
+          minHeight: 0,
+          overflow: "hidden",
+          boxSizing: "border-box",
         }}
       >
-        <div style={{ minWidth: 0 }}>
+        <div style={{ minWidth: 0, maxWidth: "100%", overflow: "hidden" }}>
           <StreamGrid
             stream={SGF_VIC_STREAM}
             streamProjects={vicProjects}
-            gridSize={35}
+            gridSize={VIC_QLD_GRID_SIZE}
             cellColorLight={STREAM_GROUP_COLORS.vic.lighter}
             cellColorExtraLight={STREAM_GROUP_COLORS.vic.lighter}
             darkerColor={STREAM_GROUP_COLORS.vic.darker}
@@ -284,11 +339,11 @@ export default function SalesMonthLists({ monthFilteredProjects, pageTitle, onPr
           />
         </div>
 
-        <div style={{ minWidth: 0 }}>
+        <div style={{ minWidth: 0, maxWidth: "100%", overflow: "hidden" }}>
           <StreamGrid
             stream={SGF_QLD_STREAM}
             streamProjects={qldProjects}
-            gridSize={35}
+            gridSize={VIC_QLD_GRID_SIZE}
             cellColorLight={STREAM_GROUP_COLORS.qld.lighter}
             cellColorExtraLight={STREAM_GROUP_COLORS.qld.lighter}
             darkerColor={STREAM_GROUP_COLORS.qld.darker}
@@ -297,7 +352,7 @@ export default function SalesMonthLists({ monthFilteredProjects, pageTitle, onPr
           />
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "2px", minWidth: 0, maxWidth: "100%", overflow: "hidden" }}>
           {column3Streams.length === 0 ? (
             <div style={{ fontSize: "0.75rem", color: UI.textMuted, padding: "8px 4px" }}>
               No other streams
@@ -306,7 +361,7 @@ export default function SalesMonthLists({ monthFilteredProjects, pageTitle, onPr
             column3Streams.map((stream, index) => {
               const streamProjects = getStreamProjects(monthFilteredProjects, stream, streamsCatalog);
               return (
-                <div key={stream} style={{ marginTop: index > 0 ? "13px" : 0 }}>
+                <div key={stream} style={{ marginTop: index > 0 ? "10px" : 0, minWidth: 0, maxWidth: "100%" }}>
                   <StreamGrid
                     stream={stream}
                     streamProjects={streamProjects}
@@ -323,11 +378,11 @@ export default function SalesMonthLists({ monthFilteredProjects, pageTitle, onPr
           )}
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "2px", minWidth: 0, maxWidth: "100%", overflow: "hidden" }}>
           {column4Streams.map((stream, index) => {
             const streamProjects = getStreamProjects(monthFilteredProjects, stream, streamsCatalog);
             return (
-              <div key={stream} style={{ marginTop: index > 0 ? "13px" : 0 }}>
+              <div key={stream} style={{ marginTop: index > 0 ? "10px" : 0, minWidth: 0, maxWidth: "100%" }}>
                 <StreamGrid
                   stream={stream}
                   streamProjects={streamProjects}

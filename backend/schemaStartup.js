@@ -4,7 +4,7 @@
  */
 
 /** Bump when ensureSchema() gains new migrations so they run once on deploy. */
-const SCHEMA_VERSION = "2026-11-17-contract-sgf";
+const SCHEMA_VERSION = "2026-12-02-status-sold-on-ice";
 
 const PLANNING_JF_SCRUB_KEY = "planning_jf_scrub_v1";
 

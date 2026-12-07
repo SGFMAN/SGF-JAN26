@@ -16,6 +16,37 @@ async function captureElementToCanvas(element) {
       useCORS: true,
       logging: false,
       backgroundColor: "#a1a1a3",
+      // html2canvas cannot parse color-mix() / oklch(); strip them in the clone.
+      onclone: (_doc, cloned) => {
+        const scrub = (node) => {
+          if (!node || node.nodeType !== 1) return;
+          const style = node.style;
+          if (style) {
+            for (const prop of [
+              "background",
+              "backgroundColor",
+              "borderColor",
+              "borderTopColor",
+              "borderRightColor",
+              "borderBottomColor",
+              "borderLeftColor",
+              "color",
+              "outlineColor",
+              "boxShadow",
+            ]) {
+              const val = style[prop];
+              if (val && /color-mix\s*\(|oklch\s*\(|lab\s*\(/i.test(val)) {
+                if (prop === "boxShadow") style[prop] = "none";
+                else if (prop.startsWith("border") || prop === "outlineColor") style[prop] = "#323233";
+                else if (prop === "color") style[prop] = "#323233";
+                else style[prop] = "#e8e8e8";
+              }
+            }
+          }
+          for (let i = 0; i < node.children.length; i++) scrub(node.children[i]);
+        };
+        scrub(cloned);
+      },
     });
   } finally {
     element.style.overflow = prevOverflow;

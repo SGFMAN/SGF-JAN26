@@ -17,6 +17,8 @@ import ManagerSettings from "./ManagerSettings";
 import TimesheetSettings from "./TimesheetSettings";
 import SiteVisitSettings from "./SiteVisitSettings";
 import useAppLogo from "../hooks/useAppLogo.js";
+import { useToolsAccess } from "../hooks/useToolsAccess.js";
+import { TOOLS_PAGE_PATH } from "../constants/toolsMenu.js";
 
 import { UI } from "../utils/uiThemeTokens.js";
 const MONUMENT = UI.textPrimary;
@@ -40,6 +42,7 @@ const menuOptions = [
   { key: "emailSettings", label: "SMTP Settings" },
   { key: "streams", label: "Streams" },
   { key: "timesheet", label: "Timesheet" },
+  { key: "tools", label: "Tools", to: TOOLS_PAGE_PATH },
   { key: "ui", label: "UI" },
   { key: "users", label: "Users" },
   { key: "permissions", label: "Permissions" },
@@ -48,14 +51,18 @@ const menuOptions = [
 export default function SettingsPage() {
   const logo = useAppLogo();
   const location = useLocation();
+  const { showToolsMenu } = useToolsAccess();
   const [selected, setSelected] = useState(menuOptions[0].key);
+  const visibleOptions = menuOptions.filter((option) => option.key !== "tools" || showToolsMenu);
 
   useEffect(() => {
     const section = location.state?.section;
-    if (section && menuOptions.some((option) => option.key === section)) {
+    if (!section) return;
+    const options = menuOptions.filter((option) => option.key !== "tools" || showToolsMenu);
+    if (options.some((option) => option.key === section)) {
       setSelected(section);
     }
-  }, [location.state?.section]);
+  }, [location.state?.section, showToolsMenu]);
 
   function renderContent() {
     switch (selected) {
@@ -173,7 +180,7 @@ export default function SettingsPage() {
           boxSizing: "border-box",
         }}
       >
-        <Link to="/projects" style={{ position: "absolute", left: "40px", cursor: "pointer" }}>
+        <Link to="/menu" style={{ position: "absolute", left: "40px", cursor: "pointer" }}>
           <img
             src={logo}
             alt="SGF Logo"
@@ -231,38 +238,47 @@ export default function SettingsPage() {
         >
           {/* Menu Buttons */}
           <div style={{ display: "flex", flexDirection: "column", gap: 0, flexShrink: 0 }}>
-            {menuOptions.map(option => (
-              <button
-                key={option.key}
-                onClick={() => setSelected(option.key)}
-                style={{
-                  background: selected === option.key ? WHITE : "transparent",
-                  color: selected === option.key ? MONUMENT : UI.textSecondary,
-                  border: "none",
-                  borderRadius: "10px",
-                  padding: "7px 8px",
-                  fontSize: "1rem",
-                  fontWeight: 500,
-                  textAlign: "center",
-                  textDecoration: "none",
-                  letterSpacing: "0.5px",
-                  cursor: "pointer",
-                  transition: "background 0.18s, color 0.15s",
-                  margin: 0,
-                  outline: selected === option.key ? `1px solid ${UI.outline}` : "none",
-                  boxShadow: selected === option.key ? "0 2px 4px rgba(50,50,51,.04)" : "none",
-                }}
-              >
-                {option.label}
-              </button>
-            ))}
+            {visibleOptions.map((option) => {
+              const itemStyle = {
+                background: selected === option.key ? WHITE : "transparent",
+                color: selected === option.key ? MONUMENT : UI.textSecondary,
+                border: "none",
+                borderRadius: "10px",
+                padding: "7px 8px",
+                fontSize: "1rem",
+                fontWeight: 500,
+                textAlign: "center",
+                textDecoration: "none",
+                letterSpacing: "0.5px",
+                cursor: "pointer",
+                transition: "background 0.18s, color 0.15s",
+                margin: 0,
+                outline: selected === option.key ? `1px solid ${UI.outline}` : "none",
+                boxShadow: selected === option.key ? "0 2px 4px rgba(50,50,51,.04)" : "none",
+                display: "block",
+                width: "100%",
+                boxSizing: "border-box",
+              };
+              if (option.to) {
+                return (
+                  <Link key={option.key} to={option.to} style={itemStyle}>
+                    {option.label}
+                  </Link>
+                );
+              }
+              return (
+                <button key={option.key} type="button" onClick={() => setSelected(option.key)} style={itemStyle}>
+                  {option.label}
+                </button>
+              );
+            })}
           </div>
 
           <div style={{ flex: 1, minHeight: 8 }} />
 
-          {/* Back to Main (Home) */}
+          {/* Back to main menu */}
           <Link
-            to="/projects"
+            to="/menu"
             style={{
               background: WHITE,
               color: MONUMENT,

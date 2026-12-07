@@ -32,14 +32,20 @@ export async function getUserAccessGrants() {
   try {
     const response = await fetch(`${API_URL}/api/access-permissions/me`, {
       headers: getApiHeaders(),
+      credentials: "same-origin",
     });
     if (!response.ok) {
       return {};
     }
     const data = await response.json();
     const grants = data.grants && typeof data.grants === "object" ? data.grants : {};
-    cachedGrants = grants;
-    cachedUserId = userId;
+    // Don't cache an empty payload from an unresolved identity — that would
+    // permanently hide Admin UI (e.g. flyout Settings) for this session.
+    const hasAnyKnownArea = Object.keys(grants).length > 0;
+    if (hasAnyKnownArea) {
+      cachedGrants = grants;
+      cachedUserId = userId;
+    }
     return grants;
   } catch (error) {
     console.error("Error fetching user access grants:", error);

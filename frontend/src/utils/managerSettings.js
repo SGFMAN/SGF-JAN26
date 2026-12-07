@@ -31,7 +31,8 @@ export function normalizeNextOutsIncludedPhases(raw) {
   const seen = new Set();
   const out = [];
   for (const item of raw) {
-    const value = String(item ?? "").trim();
+    let value = String(item ?? "").trim();
+    if (value === "Pre-Engagement Phase") value = PRE_ENGAGEMENT_PHASE; // → Sold
     if (!allowed.has(value) || seen.has(value)) continue;
     seen.add(value);
     out.push(value);
@@ -104,7 +105,12 @@ export function normalizeManagerSettings(raw) {
 
 export function projectMatchesNextOutsIncludedPhase(status, includedPhases) {
   const set = new Set(includedPhases || []);
-  if (set.has(PRE_ENGAGEMENT_PHASE) && isPreEngagementPhaseStatus(status)) return true;
+  if (
+    (set.has(PRE_ENGAGEMENT_PHASE) || set.has("Pre-Engagement Phase") || set.has("Sold")) &&
+    isPreEngagementPhaseStatus(status)
+  ) {
+    return true;
+  }
   if (set.has(DESIGN_PHASE) && isDesignPhaseStatus(status)) return true;
   if (set.has(PERMIT_PHASE) && isPermitPhaseStatus(status)) return true;
   if (set.has(READY_TO_BUILD) && isReadyToBuildStatus(status)) return true;

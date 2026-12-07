@@ -61,7 +61,7 @@ const PAGE_TEXT = UI.pageText;
 const API_URL = "";
 
 const DRAWING_MANAGER_STATUS_SECTIONS = [
-  "Pre-Engagement",
+  "Sold",
   "Concept Stage",
   "Working Drawing Stage",
   "Permit Phase",
@@ -69,7 +69,7 @@ const DRAWING_MANAGER_STATUS_SECTIONS = [
 
 /** Short tab labels for the section switcher. */
 const DRAWING_MANAGER_TAB_LABELS = {
-  "Pre-Engagement": "Pre-Engagement",
+  Sold: "Sold",
   "Concept Stage": "Concept",
   "Working Drawing Stage": "WD",
   "Permit Phase": "Permit",
@@ -77,7 +77,7 @@ const DRAWING_MANAGER_TAB_LABELS = {
 
 /** Equal-width tab fills: VIC blue light, QLD red light, menu purple light, stream green. */
 const DRAWING_MANAGER_TAB_COLORS = {
-  "Pre-Engagement": { fill: STREAM.vicBlueLight, border: STREAM.vicBlue },
+  Sold: { fill: STREAM.vicBlueLight, border: STREAM.vicBlue },
   "Concept Stage": { fill: STREAM.qldRedLight, border: STREAM.qldRed },
   "Working Drawing Stage": { fill: MENU.purpleLight, border: MENU.purple },
   "Permit Phase": { fill: STREAM.streamGreen, border: STREAM.streamGreen },
@@ -335,17 +335,17 @@ function sortProjectsByDaysDescending(projectsList) {
  * Concept — Design Phase and drawings status Concept Stage
  * WD — Design Phase and drawings status Working Drawing Stage
  * Permit — project status is Permit Phase
- * Design Phase with neither Concept nor WD stays on Pre-Engagement (Not Assigned).
+ * Design Phase with neither Concept nor WD stays on Sold (Not Assigned).
  */
 function getDrawingManagerStatusBucket(project) {
   if (isPermitPhaseStatus(project?.status)) return "Permit Phase";
-  if (isPreEngagementPhaseStatus(project?.status)) return "Pre-Engagement";
+  if (isPreEngagementPhaseStatus(project?.status)) return "Sold";
   if (isDesignPhaseStatus(project?.status)) {
     const drawingsStatus = (project?.drawings_status || "").trim();
     if (drawingsStatus === "Concept Stage") return "Concept Stage";
     if (drawingsStatus === "Working Drawing Stage") return "Working Drawing Stage";
   }
-  return "Pre-Engagement";
+  return "Sold";
 }
 
 function groupProjectsByDrawingStatus(projectsList) {

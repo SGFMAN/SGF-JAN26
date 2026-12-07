@@ -12,3 +12,5 @@ backend/data/archicad-models/
 backend/data/archicad-tools/
 backend/data/archicad-runtime/
 backend/data/archicad-cache/
+frontend/tmp-fix/
+frontend/tmp-email-build/

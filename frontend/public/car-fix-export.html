@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>FixExport</title>
+  <style>
+    html, body { margin: 0; background: #333; color: #fff; font: 14px sans-serif; }
+    #status { padding: 8px 12px; }
+    canvas { width: 100vw; height: 90vh; display: block; }
+  </style>
+</head>
+<body>
+  <div id="status">loading...</div>
+  <canvas id="c"></canvas>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { TDSLoader } from 'three/addons/loaders/TDSLoader.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const statusEl = document.getElementById('status');
+    const status = (t) => { statusEl.textContent = t; console.log(t); };
+
+    const canvas = document.getElementById('c');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x6a8f6a);
+    const camera = new THREE.PerspectiveCamera(50, 2, 0.1, 200);
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(1);
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight || 600, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    new OrbitControls(camera, canvas);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.0));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+    sun.position.set(5, 10, 7);
+    scene.add(sun);
+    scene.add(new THREE.GridHelper(30, 30));
+
+    status('loading 3ds...');
+    const obj = await new TDSLoader().loadAsync('/models/grandTheftDaddy/pajero-src.3ds');
+    obj.updateMatrixWorld(true);
+
+    // Bake every mesh with matrixWorld
+    const meshes = [];
+    obj.traverse((c) => {
+      if (!c.isMesh || !c.geometry) return;
+      const geom = c.geometry.clone();
+      geom.applyMatrix4(c.matrixWorld);
+      if (geom.attributes.normal) geom.computeVertexNormals();
+      else geom.computeVertexNormals();
+      let mat;
+      if (Array.isArray(c.material)) mat = c.material.map((m) => m.clone());
+      else mat = (c.material ? c.material.clone() : new THREE.MeshStandardMaterial({ color: 0xf0f0ec }));
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.name = c.name || '';
+      // track source path for tire detection
+      mesh.userData.srcName = c.name || '';
+      let p = c.parent;
+      const chain = [];
+      while (p) {
+        chain.push(p.name || '');
+        p = p.parent;
+      }
+      mesh.userData.chain = chain.join('/');
+      meshes.push(mesh);
+    });
+
+    // Orient: if Y longest, rotate to Z-long Y-up
+    let root = new THREE.Group();
+    meshes.forEach((m) => root.add(m));
+    let box = new THREE.Box3().setFromObject(root);
+    let size = box.getSize(new THREE.Vector3());
+    if (size.y >= size.x && size.y >= size.z) {
+      root.rotation.x = -Math.PI / 2;
+      root.updateMatrixWorld(true);
+      const baked = [];
+      root.traverse((c) => {
+        if (!c.isMesh) return;
+        c.updateMatrixWorld(true);
+        const g = c.geometry.clone();
+        g.applyMatrix4(c.matrixWorld);
+        const nm = new THREE.Mesh(g, c.material);
+        nm.name = c.name;
+        nm.userData = { ...c.userData };
+        baked.push(nm);
+      });
+      root = new THREE.Group();
+      baked.forEach((m) => root.add(m));
+    }
+
+    // Scale + ground
+    box = new THREE.Box3().setFromObject(root);
+    size = box.getSize(new THREE.Vector3());
+    const longest = Math.max(size.x, size.y, size.z) || 1;
+    const s = 4.6 / longest;
+    root.scale.setScalar(s);
+    root.updateMatrixWorld(true);
+    // bake scale into geometry
+    {
+      const baked = [];
+      root.traverse((c) => {
+        if (!c.isMesh) return;
+        c.updateMatrixWorld(true);
+        const g = c.geometry.clone();
+        g.applyMatrix4(c.matrixWorld);
+        const nm = new THREE.Mesh(g, c.material);
+        nm.name = c.name;
+        nm.userData = { ...c.userData };
+        baked.push(nm);
+      });
+      root = new THREE.Group();
+      root.name = 'pajero';
+      baked.forEach((m) => root.add(m));
+    }
+    box = new THREE.Box3().setFromObject(root);
+    const center = box.getCenter(new THREE.Vector3());
+    root.children.forEach((m) => {
+      m.geometry.translate(-center.x, -box.min.y, -center.z);
+      m.geometry.computeBoundingBox();
+    });
+
+    // Classify tire-like meshes
+    const tireLike = [];
+    root.children.forEach((m, i) => {
+      const b = m.geometry.boundingBox;
+      const sx = b.max.x - b.min.x;
+      const sy = b.max.y - b.min.y;
+      const sz = b.max.z - b.min.z;
+      const cx = (b.min.x + b.max.x) / 2;
+      const cy = (b.min.y + b.max.y) / 2;
+      const cz = (b.min.z + b.max.z) / 2;
+      const chain = (m.userData.chain || '').toLowerCase();
+      const isTireName = /tire|wheel|brake/.test(chain) || /tire|wheel/.test((m.name || '').toLowerCase());
+      const isTireShape = cy < 0.85 && sy > 0.25 && sy < 1.05 && Math.max(sx, sz) > 0.25 && Math.max(sx, sz) < 1.2;
+      if (isTireName || isTireShape) {
+        tireLike.push({ i, m, cx, cy, cz, sx, sy, sz, chain });
+      }
+    });
+
+    // Right tires: cx > 0.5; broken left: |cx| < 0.4
+    const right = tireLike.filter((t) => t.cx > 0.55);
+    const broken = tireLike.filter((t) => Math.abs(t.cx) < 0.45);
+    status(`tires right=${right.length} broken=${broken.length}`);
+
+    // Remove broken left tire meshes
+    const removeSet = new Set(broken.map((t) => t.m));
+    root.children.slice().forEach((m) => {
+      if (removeSet.has(m)) root.remove(m);
+    });
+
+    // Mirror each right tire mesh to -X
+    right.forEach((t) => {
+      const g = t.m.geometry.clone();
+      g.scale(-1, 1, 1);
+      g.computeVertexNormals();
+      let mat = t.m.material;
+      if (Array.isArray(mat)) mat = mat.map((x) => x.clone());
+      else mat = mat.clone();
+      const nm = new THREE.Mesh(g, mat);
+      nm.name = (t.m.name || 'tire') + '_L';
+      root.add(nm);
+    });
+
+    // Paint
+    box = new THREE.Box3().setFromObject(root);
+    const midY = (box.min.y + box.max.y) * 0.5;
+    root.children.forEach((mesh) => {
+      mesh.geometry.computeBoundingBox();
+      const b = mesh.geometry.boundingBox;
+      const cy = (b.min.y + b.max.y) / 2;
+      const chain = ((mesh.userData && mesh.userData.chain) || mesh.name || '').toLowerCase();
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const painted = mats.map((src) => {
+        const m = (src && src.clone) ? src.clone() : new THREE.MeshStandardMaterial();
+        m.side = THREE.DoubleSide;
+        const lum = m.color ? (m.color.r + m.color.g + m.color.b) / 3 : 1;
+        if (/glass|win|wind/.test(chain) || (/glass|win/.test((mesh.name || '').toLowerCase()))) {
+          m.color.setHex(0x0a0a0c);
+          m.transparent = true;
+          m.opacity = 0.38;
+          m.roughness = 0.08;
+          m.metalness = 0.2;
+        } else if (/tire|tyre|rubber|wheel|brake/.test(chain) || (lum < 0.2 && cy < 0.7)) {
+          m.color.setHex(0x111111);
+          m.roughness = 0.92;
+          m.metalness = 0.05;
+          m.transparent = false;
+          m.opacity = 1;
+        } else if (lum < 0.22) {
+          m.color.setHex(0x1a1a1a);
+          m.roughness = 0.7;
+          m.metalness = 0.25;
+          m.transparent = false;
+          m.opacity = 1;
+        } else {
+          m.color.setHex(0xf2f2ee);
+          m.roughness = 0.48;
+          m.metalness = 0.12;
+          m.transparent = false;
+          m.opacity = 1;
+        }
+        m.needsUpdate = true;
+        return m;
+      });
+      mesh.material = Array.isArray(mesh.material) ? painted : painted[0];
+    });
+
+    scene.add(root);
+    box = new THREE.Box3().setFromObject(root);
+    size = box.getSize(new THREE.Vector3());
+    camera.position.set(7, 3.5, 9);
+    camera.lookAt(0, 1, 0);
+    const msg = `OK ${size.x.toFixed(2)}x${size.y.toFixed(2)}x${size.z.toFixed(2)} n=${root.children.length}`;
+    status(msg);
+    document.title = msg;
+    window.__ROOT = root;
+    window.THREE = THREE;
+    window.__READY = true;
+
+    function tick() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight || 600;
+      if (canvas.width !== w || canvas.height !== h) {
+        renderer.setSize(w, h, false);
+        camera.aspect = w / Math.max(h, 1);
+        camera.updateProjectionMatrix();
+      }
+      requestAnimationFrame(tick);
+      renderer.render(scene, camera);
+    }
+    tick();
+
+    window.__exportGlb = () =>
+      new Promise((resolve, reject) => {
+        new GLTFExporter().parse(
+          root,
+          (ab) => {
+            window.__glb = ab;
+            resolve(ab.byteLength);
+          },
+          reject,
+          { binary: true }
+        );
+      });
+
+    window.__glbBase64 = async () => {
+      const n = await window.__exportGlb();
+      const bytes = new Uint8Array(window.__glb);
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      window.__b64 = btoa(binary);
+      return { bytes: n, b64len: window.__b64.length };
+    };
+  </script>
+</body>
+</html>

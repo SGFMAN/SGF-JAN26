@@ -9,6 +9,7 @@ import {
   getGeneralConceptApprovedBranch,
   getGeneralDesignNotesBranch,
   getGeneralDrawingsUploadBranch,
+  getGeneralPostApprovedBranch,
   getGeneralSalesNotesBranch,
   getGeneralWdsApprovedBranch,
 } from "./emailGeneralSettings";
@@ -263,6 +264,20 @@ export function resolveWdsApprovedToEmails(settings, project, _templateToEmails)
 /** General → Drawings → WDs Approved — From. */
 export function resolveWdsApprovedFrom(settings, project, _templateFrom) {
   return getGeneralWdsApprovedBranch(settings, project).fromEmail || "";
+}
+
+/** General → Drawings → Post Approval — To (primary + additional). */
+export function resolvePostApprovedToEmails(settings, project, _templateToEmails) {
+  const branch = getGeneralPostApprovedBranch(settings, project);
+  return mergeUniqueEmails(
+    parseSettingsToEmailList(branch.toEmail),
+    parseSettingsToEmailList(branch.toEmail2)
+  );
+}
+
+/** General → Drawings → Post Approval — From. */
+export function resolvePostApprovedFrom(settings, project, _templateFrom) {
+  return getGeneralPostApprovedBranch(settings, project).fromEmail || "";
 }
 
 /**

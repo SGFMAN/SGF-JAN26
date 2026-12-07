@@ -1,15 +1,16 @@
 import React, { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { getLoggedInUserId, getLoggedInUserName, isAuthenticated } from "../utils/auth";
 import { useUnreadMessageCount } from "../hooks/useUnreadMessageCount";
 import { prefetchConstructionProjectsForTimeSheet } from "../utils/timeSheetProjects";
 import UserSettingsModal from "./UserSettingsModal";
 import MessagesModal from "./MessagesModal";
 import TimeSheetModal from "./TimeSheetModal";
-import { UI, MENU } from "../utils/uiThemeTokens";
+import { useToolsAccess } from "../hooks/useToolsAccess.js";
+import { MENU } from "../utils/uiThemeTokens";
+import settingsImage from "../images/Settings.png";
 
 const API_URL = "";
-const MONUMENT = UI.textPrimary;
 const PANEL_TRANSITION_MS = 300;
 
 const AVATAR_COLORS = [
@@ -37,6 +38,7 @@ function initialFromName(name) {
 
 export default function LoggedInUserButton() {
   const location = useLocation();
+  const { ready: adminReady, isAdmin } = useToolsAccess();
   const [open, setOpen] = useState(false);
   const [slideIn, setSlideIn] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -45,6 +47,7 @@ export default function LoggedInUserButton() {
   const [userName, setUserName] = useState(() => getLoggedInUserName());
 
   const show = isAuthenticated() && location.pathname !== "/";
+  const showAppSettings = adminReady && isAdmin;
   const { hasUnread, refresh: refreshUnreadCount } = useUnreadMessageCount({ enabled: show });
 
   useEffect(() => {
@@ -197,13 +200,14 @@ export default function LoggedInUserButton() {
               top: 0,
               right: 0,
               bottom: 0,
-              width: "min(320px, 90vw)",
-              background: UI.cardBg,
+              width: "min(200px, 78vw)",
+              background: "#2e2e2e",
+              color: "#f0f0f0",
               zIndex: 10003,
-              boxShadow: "-4px 0 24px rgba(0,0,0,0.15)",
+              boxShadow: "-4px 0 24px rgba(0,0,0,0.35)",
               display: "flex",
               flexDirection: "column",
-              padding: "24px",
+              padding: "18px 14px",
               boxSizing: "border-box",
               transform: slideIn ? "translateX(0)" : "translateX(100%)",
               transition: `transform ${PANEL_TRANSITION_MS}ms ease-in-out`,
@@ -220,9 +224,9 @@ export default function LoggedInUserButton() {
                 fontSize: "1.5rem",
                 lineHeight: 1,
                 cursor: "pointer",
-                color: UI.textPrimary,
+                color: "#f0f0f0",
                 padding: "4px 8px",
-                marginBottom: "16px",
+                marginBottom: "12px",
               }}
             >
               ×
@@ -232,17 +236,17 @@ export default function LoggedInUserButton() {
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: "16px",
+                  gap: "12px",
                 }}
               >
                 <div
                   style={{
-                    width: "56px",
-                    height: "56px",
+                    width: "48px",
+                    height: "48px",
                     borderRadius: "50%",
                     background: bgColor,
                     color: "var(--sgf-page-text)",
-                    fontSize: "1.5rem",
+                    fontSize: "1.35rem",
                     fontWeight: 600,
                     display: "flex",
                     alignItems: "center",
@@ -252,13 +256,13 @@ export default function LoggedInUserButton() {
                 >
                   {initial}
                 </div>
-                <div>
+                <div style={{ minWidth: 0 }}>
                   <p
                     style={{
                       margin: 0,
-                      fontSize: "1.1rem",
-                      color: UI.textPrimary,
-                      lineHeight: 1.4,
+                      fontSize: "0.92rem",
+                      color: "#f0f0f0",
+                      lineHeight: 1.35,
                     }}
                   >
                     Logged in as:
@@ -266,82 +270,145 @@ export default function LoggedInUserButton() {
                   <p
                     style={{
                       margin: "4px 0 0 0",
-                      fontSize: "1.1rem",
-                      color: UI.textPrimary,
-                      lineHeight: 1.4,
+                      fontSize: "0.95rem",
+                      color: "#f0f0f0",
+                      lineHeight: 1.35,
                       fontWeight: 600,
+                      overflowWrap: "anywhere",
                     }}
                   >
                     {userName || "Unknown user"}
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(true)}
+              <div
                 style={{
-                  marginTop: "20px",
-                  background: MENU.greenActive,
-                  color: MENU.activeText,
-                  border: "none",
-                  borderRadius: "10px",
-                  padding: "10px 16px",
-                  fontSize: "0.95rem",
-                  fontWeight: 500,
-                  cursor: "pointer",
-                  width: "100%",
-                  textAlign: "center",
+                  marginTop: "18px",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
                 }}
               >
-                My Settings...
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  closePanel();
-                  setMessagesOpen(true);
-                }}
+              <div
                 style={{
-                  marginTop: "10px",
-                  background: MENU.blueActive,
-                  color: MENU.activeText,
-                  border: "none",
-                  borderRadius: "10px",
-                  padding: "10px 16px",
-                  fontSize: "0.95rem",
-                  fontWeight: 500,
-                  cursor: "pointer",
-                  width: "100%",
-                  textAlign: "center",
+                  display: "inline-flex",
+                  flexDirection: "column",
+                  alignItems: "stretch",
+                  gap: "10px",
+                  maxWidth: "100%",
                 }}
               >
-                Messages
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  closePanel();
-                  prefetchConstructionProjectsForTimeSheet().then(() => {
-                    setTimeSheetOpen(true);
-                  });
-                }}
-                style={{
-                  marginTop: "10px",
-                  background: MENU.purpleLight,
-                  color: MENU.activeText,
-                  border: "none",
-                  borderRadius: "10px",
-                  padding: "10px 16px",
-                  fontSize: "0.95rem",
-                  fontWeight: 500,
-                  cursor: "pointer",
-                  width: "100%",
-                  textAlign: "center",
-                }}
-              >
-                Time Sheet
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  style={{
+                    background: MENU.greenActive,
+                    color: MENU.activeText,
+                    border: "none",
+                    borderRadius: "10px",
+                    padding: "10px 16px",
+                    fontSize: "0.95rem",
+                    fontWeight: 500,
+                    cursor: "pointer",
+                    width: "100%",
+                    whiteSpace: "nowrap",
+                    textAlign: "center",
+                  }}
+                >
+                  My Settings...
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closePanel();
+                    setMessagesOpen(true);
+                  }}
+                  style={{
+                    background: MENU.blueActive,
+                    color: MENU.activeText,
+                    border: "none",
+                    borderRadius: "10px",
+                    padding: "10px 16px",
+                    fontSize: "0.95rem",
+                    fontWeight: 500,
+                    cursor: "pointer",
+                    width: "100%",
+                    whiteSpace: "nowrap",
+                    textAlign: "center",
+                  }}
+                >
+                  Messages
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closePanel();
+                    prefetchConstructionProjectsForTimeSheet().then(() => {
+                      setTimeSheetOpen(true);
+                    });
+                  }}
+                  style={{
+                    background: MENU.purpleLight,
+                    color: MENU.activeText,
+                    border: "none",
+                    borderRadius: "10px",
+                    padding: "10px 16px",
+                    fontSize: "0.95rem",
+                    fontWeight: 500,
+                    cursor: "pointer",
+                    width: "100%",
+                    whiteSpace: "nowrap",
+                    textAlign: "center",
+                  }}
+                >
+                  Time Sheet
+                </button>
+              </div>
+              </div>
             </div>
+
+            {showAppSettings ? (
+              <div
+                style={{
+                  marginTop: "auto",
+                  display: "flex",
+                  justifyContent: "center",
+                  paddingTop: "12px",
+                }}
+              >
+                <Link
+                  to="/settings"
+                  aria-label="Settings"
+                  onClick={closePanel}
+                  style={{
+                    display: "block",
+                    lineHeight: 0,
+                    textDecoration: "none",
+                    transition: "transform 0.18s ease, opacity 0.18s ease",
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = "scale(1.06)";
+                    e.currentTarget.style.opacity = "0.92";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = "scale(1)";
+                    e.currentTarget.style.opacity = "1";
+                  }}
+                >
+                  <img
+                    src={settingsImage}
+                    alt="Settings"
+                    draggable={false}
+                    style={{
+                      width: "64px",
+                      height: "auto",
+                      display: "block",
+                      userSelect: "none",
+                    }}
+                  />
+                </Link>
+              </div>
+            ) : null}
           </aside>
         </>
       )}

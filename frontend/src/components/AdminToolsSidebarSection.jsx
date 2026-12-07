@@ -1,7 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { UI, MENU } from "../utils/uiThemeTokens";
-import { TOOLS_PAGE_PATH, isToolsPath } from "../constants/toolsMenu.js";
 
 const LINK_BASE_STYLE = {
   border: "none",
@@ -19,18 +18,16 @@ const LINK_BASE_STYLE = {
   display: "block",
 };
 
-/** Purple menu: Tools for anyone who can open a tool, Settings for admins. */
+/** Purple menu: Settings for admins (Tools lives under Settings). */
 export default function AdminToolsSidebarSection({
   activePath = "",
   showTools = false,
   showSettings = false,
 }) {
-  if (!showTools && !showSettings) return null;
+  void showTools;
+  if (!showSettings) return null;
 
-  const links = [
-    showTools ? { to: TOOLS_PAGE_PATH, label: "Tools" } : null,
-    showSettings ? { to: "/settings", label: "Settings" } : null,
-  ].filter(Boolean);
+  const active = activePath === "/settings" || String(activePath).startsWith("/settings");
 
   return (
     <div
@@ -44,25 +41,16 @@ export default function AdminToolsSidebarSection({
         border: `1px solid ${UI.outline}`,
       }}
     >
-      {links.map(({ to, label }) => {
-        const active =
-          to === TOOLS_PAGE_PATH
-            ? isToolsPath(activePath)
-            : activePath === to || String(activePath).startsWith("/settings");
-        return (
-          <Link
-            key={to}
-            to={to}
-            style={{
-              ...LINK_BASE_STYLE,
-              background: active ? MENU.purple : "transparent",
-              color: active ? MENU.activeText : UI.textSecondary,
-            }}
-          >
-            {label}
-          </Link>
-        );
-      })}
+      <Link
+        to="/settings"
+        style={{
+          ...LINK_BASE_STYLE,
+          background: active ? MENU.purple : "transparent",
+          color: active ? MENU.activeText : UI.textSecondary,
+        }}
+      >
+        Settings
+      </Link>
     </div>
   );
 }

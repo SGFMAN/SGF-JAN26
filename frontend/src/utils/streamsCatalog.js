@@ -2,6 +2,7 @@
 
 export const SGF_VIC_STREAM = "SGF - VIC";
 export const SGF_QLD_STREAM = "SGF - QLD";
+export const SGF_NSW_STREAM = "SGF - NSW";
 
 /** Fallback when API is unavailable — matches seeded defaults. */
 export const FALLBACK_STREAMS = [
@@ -22,6 +23,16 @@ export const FALLBACK_STREAMS = [
     sort_order: 1,
     is_sgf: true,
     badge_acronym: "QLD",
+    aliases: [],
+    active: true,
+  },
+  {
+    id: -9,
+    name: SGF_NSW_STREAM,
+    display_name: "SGF - Retail",
+    sort_order: 2,
+    is_sgf: true,
+    badge_acronym: "NSW",
     aliases: [],
     active: true,
   },
@@ -169,7 +180,7 @@ export function isGreenCatalogStream(projectStream, streams) {
 /** Email Settings keys for a catalog stream (`Name - VIC` / `Name - QLD`, or SGF as-is). */
 export function emailSettingsKeysForStream(stream) {
   if (!stream?.name) return [];
-  if (stream.is_sgf || /\s-\s*(VIC|QLD)$/i.test(stream.name)) return [stream.name];
+  if (stream.is_sgf || /\s-\s*(VIC|QLD|NSW)$/i.test(stream.name)) return [stream.name];
   return [`${stream.name} - VIC`, `${stream.name} - QLD`];
 }
 

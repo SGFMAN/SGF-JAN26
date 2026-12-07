@@ -1,8 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
 import { getOverviewDepositStatusLevel, isOverviewDepositComplete } from "../utils/projectDeposit";
-import { portalProjectPath, projectPath } from "../utils/projectUrl";
-import { isSecretAreaProject, unlockSecretAreaSession } from "../utils/secretAreaProject";
 import SiteVisit from "./SiteVisit";
 import {
   PLANNING_REQUIREMENT_SELECT_OPTIONS,
@@ -29,7 +26,6 @@ const TILE_RED = "#d9534f";
 const TILE_GREEN = "#43a047";
 const TILE_ORANGE = "#f0ad4e";
 const SECTION_GREY = UI.panelBg;
-const SECRET_PURPLE = "#B19CD9";
 const SURVEY_STATUS_OPTIONS = ["Not Booked", "Booked", "Complete"];
 const SOIL_STATUS_OPTIONS = ["Not Booked", "Booked", "Complete"];
 const API_URL = "";
@@ -458,15 +454,10 @@ function resolvePlanningSection(initial) {
 }
 
 export default function PlanningNew({ project, onUpdate, initialPlanningSection }) {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const isPortalProjectPath = /^\/portal\/projects\/[^/]+$/.test(location.pathname);
-
   const drawingStates = getDrawingTileStates(project?.drawings_status);
   const surveyTileState = getSurveySoilTileState(project?.survey_status);
   const soilTileState = getSurveySoilTileState(project?.soil_status);
   const depositStatus = getDepositStatus(project);
-  const secretAreaEligible = isSecretAreaProject(project);
   /** Which planning subsection is shown in the main panel (matches PLANNING_CATEGORIES labels). */
   const [planningSection, setPlanningSection] = useState(() =>
     resolvePlanningSection(initialPlanningSection)
@@ -495,7 +486,6 @@ export default function PlanningNew({ project, onUpdate, initialPlanningSection 
   const jfReceivedFileInputRef = useRef(null);
   /** File name shown in Received modal only after a successful upload this time the modal is open. */
   const [jfReceivedSessionUploadName, setJfReceivedSessionUploadName] = useState("");
-  const [secretAreaModalOpen, setSecretAreaModalOpen] = useState(false);
 
   const [jfDocDraft, setJfDocDraft] = useState(() =>
     Object.fromEntries(
@@ -554,36 +544,6 @@ export default function PlanningNew({ project, onUpdate, initialPlanningSection 
       setPlanningSection(resolvePlanningSection(initialPlanningSection));
     }
   }, [initialPlanningSection, project?.access_token]);
-
-  useEffect(() => {
-    if (planningSection !== TRADE_CERTIFICATES_SECTION || !secretAreaEligible) {
-      setSecretAreaModalOpen(false);
-    }
-  }, [planningSection, secretAreaEligible]);
-
-  function getTradeCertificatesReturnPath() {
-    const token = project?.access_token;
-    if (!token) return isPortalProjectPath ? "/portal" : "/projects";
-    if (isPortalProjectPath) {
-      return portalProjectPath(token, {
-        view: "planning",
-        planningSection: TRADE_CERTIFICATES_SECTION,
-      });
-    }
-    return projectPath(token, {
-      view: "planning",
-      planningSection: TRADE_CERTIFICATES_SECTION,
-    });
-  }
-
-  useEffect(() => {
-    if (!secretAreaModalOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [secretAreaModalOpen]);
 
   useEffect(() => {
     setJfReceivedSessionUploadName("");
@@ -2383,106 +2343,6 @@ export default function PlanningNew({ project, onUpdate, initialPlanningSection 
                   </div>
                 )}
             </div>
-
-            {planningSection === TRADE_CERTIFICATES_SECTION && secretAreaEligible ? (
-              <button
-                type="button"
-                aria-label="Secret area"
-                onClick={() => setSecretAreaModalOpen(true)}
-                style={{
-                  position: "absolute",
-                  right: "16px",
-                  bottom: "16px",
-                  width: "28px",
-                  height: "28px",
-                  padding: 0,
-                  border: "none",
-                  borderRadius: "4px",
-                  background: WHITE,
-                  cursor: "pointer",
-                  zIndex: 2,
-                }}
-              />
-            ) : null}
-
-            {secretAreaModalOpen ? (
-              <div
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  background: "rgba(0, 0, 0, 0.5)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  zIndex: 5,
-                  padding: "16px",
-                  borderRadius: "12px",
-                }}
-                onClick={() => setSecretAreaModalOpen(false)}
-              >
-                <div
-                  role="dialog"
-                  aria-modal="true"
-                  aria-labelledby="secret-area-title"
-                  onClick={(e) => e.stopPropagation()}
-                  style={{
-                    position: "relative",
-                    background: WHITE,
-                    borderRadius: "12px",
-                    width: "min(400px, 100%)",
-                    padding: "28px 24px",
-                    boxShadow: "0 8px 24px rgba(0,0,0,0.3)",
-                    textAlign: "center",
-                  }}
-                >
-                  <button
-                    type="button"
-                    aria-label="Go to secret area"
-                    onClick={() => {
-                      setSecretAreaModalOpen(false);
-                      unlockSecretAreaSession();
-                      navigate("/secret-area", {
-                        state: { returnTo: getTradeCertificatesReturnPath() },
-                      });
-                    }}
-                    style={{
-                      position: "absolute",
-                      top: "12px",
-                      right: "12px",
-                      width: "22px",
-                      height: "22px",
-                      padding: 0,
-                      border: "none",
-                      borderRadius: "4px",
-                      background: WHITE,
-                      cursor: "pointer",
-                    }}
-                  />
-                  <h3
-                    id="secret-area-title"
-                    style={{ margin: "0 0 20px 0", color: MONUMENT, fontSize: "1.25rem" }}
-                  >
-                    Secret Area Found!
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setSecretAreaModalOpen(false)}
-                    style={{
-                      padding: "10px 24px",
-                      borderRadius: "8px",
-                      border: "none",
-                      background: SECRET_PURPLE,
-                      color: WHITE,
-                      fontSize: "1rem",
-                      fontWeight: 600,
-                      cursor: "pointer",
-                    }}
-                  >
-                    OK
-                  </button>
-                </div>
-              </div>
-            ) : null}
 
       {planningSection === "Job File Documents" && jfReceivedModalRowKey && jfReceivedModalRow ? (
         <div

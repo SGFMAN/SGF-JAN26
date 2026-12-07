@@ -70,7 +70,7 @@ export const FIELD_DEFINITIONS = {
   status: {
     label: "Project Status",
     values: PROJECT_STATUS_OPTIONS,
-    defaultValue: "Pre-Engagement Phase",
+    defaultValue: "Sold",
   },
   year: {
     label: "Year",
@@ -105,6 +105,7 @@ export const CLASSIFICATION_SORT_ORDER = FIELD_DEFINITIONS.classification.values
 export const STREAM_SORT_ORDER = [
   "SGF - VIC",
   "SGF - QLD",
+  "SGF - NSW",
   "Dual Dwelling",
   "ATA",
   "Pumped on Property",

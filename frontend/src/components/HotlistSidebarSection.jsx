@@ -20,9 +20,11 @@ const LINK_BASE_STYLE = {
 };
 
 const LINKS = [
-  { to: "/new", label: "Quotes" },
-  { to: "/hotlist", label: "Hot List" },
   { to: "/sales-totals", label: "Sales" },
+  { to: "/enquiry", label: "Enquiry" },
+  { to: "/new", label: "Quotes" },
+  { to: "/callback-lists", label: "Call Back Lists" },
+  { to: "/hotlist", label: "Hot List" },
 ];
 
 export default function HotlistSidebarSection() {
@@ -46,7 +48,12 @@ export default function HotlistSidebarSection() {
       }}
     >
       {LINKS.map(({ to, label }) => {
-        const active = location.pathname === to;
+        const active =
+          location.pathname === to ||
+          (to === "/sales-totals" &&
+            (location.pathname === "/sales" ||
+              location.pathname.startsWith("/sales-") ||
+              location.pathname.startsWith("/sales-person-figures")));
         return (
           <Link
             key={to}

@@ -41,7 +41,7 @@ const LINK_BASE_STYLE = {
 /** Green sidebar group — menu labels are short; status strings stay full elsewhere. */
 export const PROJECT_STATUS_MENU_LINKS = [
   { to: "/all-projects", label: "All Projects" },
-  { to: "/pre-engagement-phase", label: "Pre-Engagement" },
+  { to: "/pre-engagement-phase", label: "Sold" },
   { to: "/projects", label: "Design" },
   { to: "/permit-phase", label: "Permit" },
   { to: "/ready-to-build", label: "Ready to Build" },

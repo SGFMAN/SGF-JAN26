@@ -1,5 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import SplashPage from "./pages/SplashPage";
+import MenuPage from "./pages/MenuPage";
+import MenuPlaceholderPage from "./pages/MenuPlaceholderPage";
 import ClientPortalApp from "./pages/ClientPortalApp";
 import HomePage from "./pages/HomePage";
 import ProjectPage from "./pages/ProjectPage";
@@ -17,7 +19,9 @@ import InConstruction from "./pages/InConstruction";
 import SiteVisitManager from "./pages/SiteVisitManager";
 import SiteVisitPlanner from "./pages/SiteVisitPlanner";
 import Hotlist from "./pages/Hotlist";
+import Enquiry from "./pages/Enquiry";
 import NewPage from "./pages/NewPage";
+import CallbackListsPage from "./pages/CallbackListsPage";
 import AllProjects from "./pages/AllProjects";
 import Cancelled from "./pages/Cancelled";
 import OnHold from "./pages/OnHold";
@@ -39,7 +43,9 @@ import SandpitAccessRoute from "./components/SandpitAccessRoute";
 import ManagersAccessRoute from "./components/ManagersAccessRoute";
 import ManagersHubAccessRoute from "./components/ManagersHubAccessRoute";
 import Sales from "./pages/Sales";
+import Sandpit from "./pages/Sandpit";
 import SalesTotals from "./pages/SalesTotals";
+import Sales2 from "./pages/Sales2";
 import SalesAnalytics from "./pages/SalesAnalytics";
 import SalesPersonFigures from "./pages/SalesPersonFigures";
 import ClaimUnaccountedSales from "./pages/ClaimUnaccountedSales";
@@ -49,10 +55,6 @@ import ApproveConcept from "./pages/ApproveConcept";
 import ColoursPortal from "./pages/ColoursPortal";
 import ThreeDVisPortal from "./pages/ThreeDVisPortal";
 import EmailGenerator from "./pages/EmailGenerator";
-import SecretArea from "./pages/SecretArea";
-import SecretLevelEditor from "./pages/SecretLevelEditor";
-import SecretLevel from "./pages/SecretLevel";
-import Sandpit from "./pages/Sandpit";
 import Maps from "./pages/Maps";
 import Dan from "./pages/Dan";
 import ConceptClientView from "./pages/ConceptClientView";
@@ -61,6 +63,7 @@ import { EmailSendOverlayProvider } from "./components/EmailSendOverlay";
 import PortalProjects from "./pages/PortalProjects";
 import RequireAuth from "./components/RequireAuth";
 import LoggedInUserButton from "./components/LoggedInUserButton";
+import LittleLadGiftReceiver from "./components/LittleLadGiftReceiver";
 import PresenceHeartbeat from "./components/PresenceHeartbeat";
 import AppBootstrap from "./components/AppBootstrap";
 import { UiThemeProvider } from "./context/UiThemeProvider";
@@ -99,6 +102,7 @@ export default function App() {
       <EmailSendOverlayProvider>
       <PresenceHeartbeat />
       <LoggedInUserButton />
+      <LittleLadGiftReceiver />
       <Routes>
         {isCloudflarePublicHost ? (
           <>
@@ -117,12 +121,15 @@ export default function App() {
         ) : (
           <>
             <Route path="/" element={<SplashPage />} />
+            <Route path="/menu" element={<Auth><MenuPage /></Auth>} />
+            <Route path="/menu/sales" element={<Auth><Navigate to="/sales-totals" replace /></Auth>} />
+            <Route path="/menu/construction" element={<Auth><MenuPlaceholderPage title="Construction" /></Auth>} />
             <Route path="/projects" element={<Auth><HomePage /></Auth>} />
             <Route path="/variations" element={<Navigate to="/projects" replace />} />
             <Route path="/project/:token" element={<Auth><ProjectPage /></Auth>} />
             <Route path="/settings" element={<Auth><AdminAccessRoute><SettingsPage /></AdminAccessRoute></Auth>} />
             <Route path="/settings/mobile" element={<Auth><AdminAccessRoute><MobilePreviewPage /></AdminAccessRoute></Auth>} />
-            <Route path="/tools" element={<Auth><RequireAccessRoute anyOf={["admin", "quickconcept"]}><Tools /></RequireAccessRoute></Auth>} />
+            <Route path="/tools" element={<Auth><RequireAccessRoute anyOf={["admin"]}><Tools /></RequireAccessRoute></Auth>} />
             <Route path="/apply-fields" element={<Auth><AdminAccessRoute><ApplyFields /></AdminAccessRoute></Auth>} />
             <Route path="/planner" element={<Auth><AdminAccessRoute><Planner /></AdminAccessRoute></Auth>} />
             <Route path="/quick-concept" element={<Auth><RequireAccessRoute anyOf={["admin", "quickconcept"]}><QuickConcept /></RequireAccessRoute></Auth>} />
@@ -136,7 +143,9 @@ export default function App() {
             <Route path="/site-visit-manager" element={<Auth><SiteVisitManager /></Auth>} />
             <Route path="/site-visit-planner" element={<Auth><SiteVisitPlanner /></Auth>} />
             <Route path="/hotlist" element={<Auth><SalesAccessRoute><Hotlist /></SalesAccessRoute></Auth>} />
+            <Route path="/enquiry" element={<Auth><SalesAccessRoute><Enquiry /></SalesAccessRoute></Auth>} />
             <Route path="/new" element={<Auth><SalesAccessRoute><NewPage /></SalesAccessRoute></Auth>} />
+            <Route path="/callback-lists" element={<Auth><SalesAccessRoute><CallbackListsPage /></SalesAccessRoute></Auth>} />
             <Route path="/all-projects" element={<Auth><AllProjects /></Auth>} />
             <Route path="/cancelled" element={<Auth><Cancelled /></Auth>} />
             <Route path="/on-hold" element={<Auth><OnHold /></Auth>} />
@@ -152,22 +161,20 @@ export default function App() {
             <Route path="/managers/drawing-manager" element={<Auth><DrawingAccessRoute><DrawingManager /></DrawingAccessRoute></Auth>} />
             <Route path="/sales" element={<Auth><SalesAccessRoute><Sales /></SalesAccessRoute></Auth>} />
             <Route path="/sales-totals" element={<Auth><SalesAccessRoute><SalesTotals /></SalesAccessRoute></Auth>} />
+            <Route path="/sales-2" element={<Auth><SalesAccessRoute><Sales2 /></SalesAccessRoute></Auth>} />
             <Route path="/sales-analytics" element={<Auth><SalesAccessRoute><SalesAnalytics /></SalesAccessRoute></Auth>} />
             <Route path="/sales-person-figures" element={<Auth><SalesAccessRoute><SalesPersonFigures /></SalesAccessRoute></Auth>} />
             <Route path="/sales-person-figures/claim" element={<Auth><SalesAccessRoute><ClaimUnaccountedSales /></SalesAccessRoute></Auth>} />
             <Route path="/sales-projects-overview" element={<Auth><SalesAccessRoute><SalesProjectsOverview /></SalesAccessRoute></Auth>} />
             <Route path="/sales-breakdowns" element={<Auth><SalesAccessRoute><SalesBreakdowns /></SalesAccessRoute></Auth>} />
             <Route path="/email-generator" element={<Auth><AdminAccessRoute><EmailGenerator /></AdminAccessRoute></Auth>} />
-            <Route path="/sandpit" element={<Auth><SandpitAccessRoute><Sandpit /></SandpitAccessRoute></Auth>} />
-            <Route path="/secret-area" element={<Auth><SecretArea /></Auth>} />
-            <Route path="/secret-area/level-editor" element={<Auth><SecretLevelEditor /></Auth>} />
-            <Route path="/secret-area/level" element={<Auth><SecretLevel /></Auth>} />
             <Route path="/dan" element={<Auth><AdminAccessRoute><Dan /></AdminAccessRoute></Auth>} />
             <Route path="/maps" element={<Auth><AdminAccessRoute><Maps /></AdminAccessRoute></Auth>} />
             <Route path="/maps/recent" element={<Auth><AdminAccessRoute><MapsRecent /></AdminAccessRoute></Auth>} />
             <Route path="/maps/sold-projects" element={<Auth><AdminAccessRoute><Maps /></AdminAccessRoute></Auth>} />
             <Route path="/benbox" element={<Navigate to="/maps" replace />} />
             <Route path="/faq" element={<Navigate to="/maps" replace />} />
+            <Route path="/sandpit" element={<Auth><SandpitAccessRoute><Sandpit /></SandpitAccessRoute></Auth>} />
             <Route path="/approve-concept/:projectId" element={<ApproveConcept />} />
             <Route path="/colours-portal/:projectId" element={<ColoursPortal />} />
             <Route path="/3d-vis-portal/:projectId" element={<ThreeDVisPortal />} />

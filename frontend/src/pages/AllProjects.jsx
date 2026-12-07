@@ -180,7 +180,6 @@ export default function AllProjects() {
         >
           {/* Menu Buttons */}
           <MainSidebarMenu activePath={location.pathname} stateFilter={stateFilter} />
-          <div style={{ flex: 1 }} />
         </div>
 
         {/* Section 3: Projects */}

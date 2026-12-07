@@ -1,0 +1,169 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Convert2</title>
+  <style>
+    html, body { margin: 0; background: #333; color: #fff; font: 14px sans-serif; }
+    #status { padding: 8px 12px; }
+    canvas { width: 100vw; height: 90vh; display: block; }
+  </style>
+</head>
+<body>
+  <div id="status">loading...</div>
+  <canvas id="c"></canvas>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { TDSLoader } from 'three/addons/loaders/TDSLoader.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const statusEl = document.getElementById('status');
+    const status = (t) => {
+      statusEl.textContent = t;
+      console.log(t);
+    };
+
+    try {
+      const canvas = document.getElementById('c');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x6a8f6a);
+      const camera = new THREE.PerspectiveCamera(50, 2, 0.1, 200);
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(1);
+      renderer.setSize(canvas.clientWidth, canvas.clientHeight || 600, false);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      new OrbitControls(camera, canvas);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.0));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+      sun.position.set(5, 10, 7);
+      scene.add(sun);
+      scene.add(new THREE.GridHelper(30, 30));
+
+      status('loading 3ds...');
+      const obj = await new TDSLoader().loadAsync('/models/grandTheftDaddy/pajero-src.3ds');
+      status('loaded children=' + obj.children.length);
+
+      obj.updateMatrixWorld(true);
+      const finalRoot = new THREE.Group();
+      finalRoot.name = 'pajero';
+      obj.traverse((c) => {
+        if (!c.isMesh || !c.geometry) return;
+        const geom = c.geometry.clone();
+        geom.applyMatrix4(c.matrixWorld);
+        let mat = c.material;
+        if (Array.isArray(mat)) mat = mat.map((m) => m.clone());
+        else if (mat) mat = mat.clone();
+        else mat = new THREE.MeshStandardMaterial({ color: 0xcccccc });
+
+        const n = (c.name || '').toLowerCase();
+        if (n.includes('glass') || n.includes('win')) {
+          mat = new THREE.MeshStandardMaterial({
+            color: 0x111111,
+            transparent: true,
+            opacity: 0.45,
+            roughness: 0.1,
+            metalness: 0.2,
+            side: THREE.DoubleSide,
+          });
+        } else if (!Array.isArray(mat)) {
+          mat.side = THREE.DoubleSide;
+        }
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.name = c.name;
+        finalRoot.add(mesh);
+      });
+
+      let box = new THREE.Box3().setFromObject(finalRoot);
+      let size = box.getSize(new THREE.Vector3());
+      status('raw ' + size.x.toFixed(1) + ',' + size.y.toFixed(1) + ',' + size.z.toFixed(1));
+
+      // 3DS often Z-up; if Y is longest after load, rotate so length is on Z (Y-up)
+      if (size.y >= size.x && size.y >= size.z) {
+        finalRoot.rotation.x = -Math.PI / 2;
+        finalRoot.updateMatrixWorld(true);
+        const baked = [];
+        finalRoot.traverse((c) => {
+          if (!c.isMesh) return;
+          c.updateMatrixWorld(true);
+          const g = c.geometry.clone();
+          g.applyMatrix4(c.matrixWorld);
+          baked.push(new THREE.Mesh(g, c.material));
+        });
+        while (finalRoot.children.length) finalRoot.remove(finalRoot.children[0]);
+        baked.forEach((ch) => finalRoot.add(ch));
+        finalRoot.rotation.set(0, 0, 0);
+        finalRoot.position.set(0, 0, 0);
+        finalRoot.scale.set(1, 1, 1);
+      }
+
+      box = new THREE.Box3().setFromObject(finalRoot);
+      size = box.getSize(new THREE.Vector3());
+      const longest = Math.max(size.x, size.y, size.z) || 1;
+      finalRoot.scale.setScalar(4.6 / longest);
+      box.setFromObject(finalRoot);
+      const center = box.getCenter(new THREE.Vector3());
+      finalRoot.position.x -= center.x;
+      finalRoot.position.z -= center.z;
+      finalRoot.position.y -= box.min.y;
+
+      scene.add(finalRoot);
+      box = new THREE.Box3().setFromObject(finalRoot);
+      size = box.getSize(new THREE.Vector3());
+      camera.position.set(6, 3, 8);
+      camera.lookAt(0, 1, 0);
+      const msg =
+        'OK ' +
+        size.x.toFixed(2) +
+        'x' +
+        size.y.toFixed(2) +
+        'x' +
+        size.z.toFixed(2) +
+        ' n=' +
+        finalRoot.children.length;
+      status(msg);
+      document.title = msg;
+      window.__ROOT = finalRoot;
+      window.__READY = true;
+
+      function tick() {
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight || 600;
+        if (canvas.width !== w || canvas.height !== h) {
+          renderer.setSize(w, h, false);
+          camera.aspect = w / Math.max(h, 1);
+          camera.updateProjectionMatrix();
+        }
+        requestAnimationFrame(tick);
+        renderer.render(scene, camera);
+      }
+      tick();
+
+      window.__exportGlb = () =>
+        new Promise((resolve, reject) => {
+          new GLTFExporter().parse(
+            finalRoot,
+            (ab) => {
+              window.__glb = ab;
+              resolve(ab.byteLength);
+            },
+            reject,
+            { binary: true }
+          );
+        });
+    } catch (e) {
+      status('ERR ' + e.message);
+      console.error(e);
+      window.__ERR = String(e);
+    }
+  </script>
+</body>
+</html>

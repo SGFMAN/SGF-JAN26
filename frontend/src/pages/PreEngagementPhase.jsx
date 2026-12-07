@@ -1,14 +1,15 @@
 import React from "react";
 import ProjectStatusListPage from "./ProjectStatusListPage";
-import { isPreEngagementPhaseStatus, PRE_ENGAGEMENT_PHASE } from "../utils/projectStatus";
+import { isSoldStatus, SOLD_STATUS } from "../utils/projectStatus";
 
+/** Sold stage list (route kept as /pre-engagement-phase for existing links). */
 export default function PreEngagementPhase() {
   return (
     <ProjectStatusListPage
-      title={PRE_ENGAGEMENT_PHASE}
+      title={SOLD_STATUS}
       pathname="/pre-engagement-phase"
-      matchStatus={isPreEngagementPhaseStatus}
-      emptyLabel="No pre-engagement phase projects found."
+      matchStatus={isSoldStatus}
+      emptyLabel="No sold projects found."
     />
   );
 }

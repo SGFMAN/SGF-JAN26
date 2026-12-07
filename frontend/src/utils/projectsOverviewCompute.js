@@ -11,7 +11,7 @@ import {
 
 /** Pipeline stages shown on Sales → Projects Overview. */
 export const PROJECTS_OVERVIEW_STAGES = [
-  { key: "preEngagement", label: "Pre-engagement Stage", match: isPreEngagementPhaseStatus },
+  { key: "preEngagement", label: "Sold Stage", match: isPreEngagementPhaseStatus },
   { key: "design", label: "Design Stage", match: isDesignPhaseStatus },
   { key: "permit", label: "Permit Stage", match: isPermitPhaseStatus },
   { key: "construction", label: "Construction Stage", match: isConstructionPhaseStatus },

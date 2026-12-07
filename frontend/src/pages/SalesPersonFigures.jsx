@@ -11,8 +11,6 @@ export default function SalesPersonFigures() {
   return (
     <SalesFiguresPage
       title="Sales Person Figures"
-      backTo="/sales-totals"
-      backLabel="← Back to Totals"
       selectedYear={data.selectedYear}
       onYearChange={data.setSelectedYear}
       yearView={data.yearView}

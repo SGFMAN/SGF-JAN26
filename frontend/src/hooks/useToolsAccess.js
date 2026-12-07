@@ -10,15 +10,29 @@ export function useToolsAccess() {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+
+    async function load() {
       const grants = await getUserAccessGrants();
       if (cancelled) return;
       setIsAdmin(grants.admin === true);
       setHasQuickConcept(grants.quickconcept === true);
       setReady(true);
-    })();
+    }
+
+    void load();
+
+    function onAuthChange() {
+      // LoggedInUserButton stays mounted across splash → login; re-fetch grants.
+      setIsAdmin(peekUserAccess("admin") === true);
+      setHasQuickConcept(peekUserAccess("quickconcept") === true);
+      setReady(peekUserAccess("admin") !== null);
+      void load();
+    }
+
+    window.addEventListener("sgf-auth-session-change", onAuthChange);
     return () => {
       cancelled = true;
+      window.removeEventListener("sgf-auth-session-change", onAuthChange);
     };
   }, []);
 
@@ -26,6 +40,6 @@ export function useToolsAccess() {
     ready,
     isAdmin,
     hasQuickConcept,
-    showToolsMenu: isAdmin || hasQuickConcept,
+    showToolsMenu: isAdmin,
   };
 }

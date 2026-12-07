@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
-import useAppLogo from "../hooks/useAppLogo.js";
+import SalesWorkspaceLayout from "../components/SalesWorkspaceLayout";
 import {
   averageJobsPerElapsedMonth,
   computeMonthlySalesBreakdown,
@@ -27,8 +26,6 @@ import { FALLBACK_STREAMS, fetchStreams } from "../utils/streamsCatalog";
 import { STREAM_GROUP_COLORS } from "../utils/streamColors";
 import { UI, MENU, STREAM } from "../utils/uiThemeTokens.js";
 const MONUMENT = UI.textPrimary;
-const SECTION_GREY = UI.panelBg;
-const LIGHT_MONUMENT = UI.pageBg;
 const WHITE = UI.cardBg;
 const PAGE_TEXT = UI.pageText;
 const API_URL = "";
@@ -43,6 +40,12 @@ const MONTHS = [
 const SALES_ANALYTICS_MONTHLY_TARGETS_KEY = "sgf_salesAnalytics_monthlyTargets_v1";
 const DEFAULT_MONTHLY_SALES_TARGETS = { vic: 10, qld: 10, greenStreams: 6 };
 
+/** Monthly bar/line chart scale — max 45 (50 line removed). Height unchanged. */
+const MONTHLY_CHART_MAX_JOBS = 45;
+const MONTHLY_CHART_HEIGHT = 600;
+const MONTHLY_BAR_AREA_HEIGHT = 550;
+const MONTHLY_CHART_BOTTOM_OFFSET = (MONTHLY_CHART_HEIGHT - MONTHLY_BAR_AREA_HEIGHT) / 2;
+
 function formatAverageJobs(n) {
   if (!Number.isFinite(n)) return "";
   const rounded = Math.round(n * 10) / 10;
@@ -50,12 +53,9 @@ function formatAverageJobs(n) {
 }
 
 function averageLineBottomPx(average) {
-  const maxJobsRounded = 50;
-  const barAreaHeight = 550;
-  const bottomOffset = (600 - barAreaHeight) / 2;
-  const clamped = Math.min(Math.max(Number(average) || 0, 0), maxJobsRounded);
+  const clamped = Math.min(Math.max(Number(average) || 0, 0), MONTHLY_CHART_MAX_JOBS);
   return {
-    bottom: bottomOffset + (clamped / maxJobsRounded) * barAreaHeight,
+    bottom: MONTHLY_CHART_BOTTOM_OFFSET + (clamped / MONTHLY_CHART_MAX_JOBS) * MONTHLY_BAR_AREA_HEIGHT,
     clamped,
   };
 }
@@ -409,10 +409,10 @@ function MonthlyCompareLineChart({
   showLastYear,
   formatCurrency,
 }) {
-  const maxJobsRounded = 50;
-  const barAreaHeight = 550;
-  const chartHeight = 600;
-  const bottomOffset = (chartHeight - barAreaHeight) / 2;
+  const maxJobsRounded = MONTHLY_CHART_MAX_JOBS;
+  const barAreaHeight = MONTHLY_BAR_AREA_HEIGHT;
+  const chartHeight = MONTHLY_CHART_HEIGHT;
+  const bottomOffset = MONTHLY_CHART_BOTTOM_OFFSET;
   const svgW = 1200;
   const padX = 24;
   const innerW = svgW - padX * 2;
@@ -449,7 +449,15 @@ function MonthlyCompareLineChart({
 
   return (
     <div style={{ width: "100%", maxWidth: "1240px", position: "relative", display: "flex" }}>
-      <div style={{ width: "60px", flexShrink: 0, position: "relative", height: "600px", marginRight: "8px" }}>
+      <div
+        style={{
+          width: "60px",
+          flexShrink: 0,
+          position: "relative",
+          height: `${chartHeight}px`,
+          marginRight: "8px",
+        }}
+      >
         {Array.from({ length: maxJobsRounded / 5 + 1 }, (_, i) => {
           const jobCount = i * 5;
           const positionFromBottom = (jobCount / maxJobsRounded) * barAreaHeight;
@@ -552,7 +560,6 @@ function MonthlyCompareLineChart({
 }
 
 export default function SalesAnalytics() {
-  const logo = useAppLogo();
   const [projects, setProjects] = useState([]);
   const [streamsCatalog, setStreamsCatalog] = useState(FALLBACK_STREAMS);
   const [loading, setLoading] = useState(true);
@@ -801,55 +808,28 @@ export default function SalesAnalytics() {
   const yearViewToggleLabel =
     yearView === SALES_YEAR_VIEW.CALENDAR ? "Calendar Year" : "Financial Year";
 
+  const analyticsViewBtn = (view, label, idleBg, activeBg) => ({
+    padding: "8px 10px",
+    borderRadius: "8px",
+    border: `1px solid ${UI.outline}`,
+    fontSize: "0.82rem",
+    fontWeight: 700,
+    textAlign: "center",
+    cursor: "pointer",
+    whiteSpace: "nowrap",
+    letterSpacing: "0.4px",
+    width: "100%",
+    boxSizing: "border-box",
+    background: selectedView === view ? activeBg : idleBg,
+    color: selectedView === view ? MENU.activeText : UI.textSecondary,
+  });
+
   return (
-    <div
-      className="page-container"
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: LIGHT_MONUMENT,
-        minHeight: "100vh",
-        width: "100vw",
-        overflowY: "auto",
-      }}
-    >
-      {/* Section 1: Heading */}
-      <div
-        style={{
-          margin: "32px auto 24px auto",
-          width: "calc(100vw - 64px)",
-          maxWidth: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          position: "relative",
-          padding: "0 32px",
-          boxSizing: "border-box",
-        }}
-      >
-        <Link to="/projects" style={{ position: "absolute", left: "40px", cursor: "pointer" }}>
-          <img
-            src={logo}
-            alt="SGF Logo"
-            style={{
-              width: "120px",
-              height: "auto",
-            }}
-          />
-        </Link>
-        <div style={{ display: "flex", alignItems: "center", gap: "16px", flexWrap: "wrap", justifyContent: "center" }}>
-          <h1
-            style={{
-              margin: 0,
-              fontSize: "2.4rem",
-              fontWeight: 700,
-              color: PAGE_TEXT,
-              letterSpacing: "1px",
-            }}
-          >
-            Sales Analytics
-          </h1>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
+    <SalesWorkspaceLayout
+      title="Sales Analytics"
+      contentOverflow="hidden"
+      headerExtra={
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
             <button
               type="button"
               onClick={handleYearViewToggle}
@@ -1061,220 +1041,90 @@ export default function SalesAnalytics() {
             </button>
               </>
             )}
-          </div>
         </div>
-      </div>
-
-      {/* Sections 2 & 3 */}
+      }
+      toolbar={
+        (selectedView === "bar" || selectedView === "line") ? (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: "100%",
+              minHeight: "40px",
+            }}
+          >
+            <h2
+              style={{
+                fontSize: "1.15rem",
+                fontWeight: 700,
+                color: MONUMENT,
+                margin: 0,
+                whiteSpace: "nowrap",
+              }}
+            >
+              Monthly Sales for {periodLabel}
+            </h2>
+          </div>
+        ) : null
+      }
+    >
       <div
-        className="sections-container"
         style={{
+          position: "relative",
           display: "flex",
-          width: "calc(100vw - 64px)",
-          maxWidth: "100%",
-          margin: "50px auto 0 auto",
-          gap: "32px",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "flex-start",
+          width: "100%",
+          color: MONUMENT,
+          minWidth: 0,
         }}
       >
-        {/* Section 2: Menu */}
         <div
-          className="sidebar-menu"
           style={{
-            background: SECTION_GREY,
-            borderRadius: "16px",
-            width: "200px",
-            minWidth: "200px",
-            height: "758px",
-            boxShadow: "0 4px 24px rgba(0,0,0,0.13)",
-            padding: "32px 12px",
-            boxSizing: "border-box",
-            flexShrink: 0,
+            position: "absolute",
+            left: 0,
+            top: 0,
             display: "flex",
             flexDirection: "column",
+            gap: "8px",
             alignItems: "stretch",
-            gap: "18px",
-            color: MONUMENT,
+            width: "7.5rem",
+            zIndex: 2,
           }}
         >
-          {/* Bar Graph / Line - Light Blue */}
-          <div style={{ background: MENU.blue, borderRadius: "10px", padding: "4px", border: `1px solid ${UI.outline}` }}>
-            <button
-              onClick={() => setSelectedView("bar")}
-              style={{
-                background: selectedView === "bar" ? MENU.blueActive : "transparent",
-                color: selectedView === "bar" ? MENU.activeText : UI.textSecondary,
-                border: "none",
-                borderRadius: "10px",
-                padding: "8px 8px",
-                fontSize: "0.95rem",
-                fontWeight: 500,
-                textAlign: "center",
-                textDecoration: "none",
-                letterSpacing: "0.5px",
-                cursor: "pointer",
-                transition: "background 0.18s, color 0.15s",
-                marginBottom: "0px",
-                lineHeight: "1.4",
-                display: "block",
-                width: "100%",
-              }}
-            >
-              Bar Graph
-            </button>
-            <button
-              onClick={() => setSelectedView("line")}
-              style={{
-                background: selectedView === "line" ? MENU.blueActive : "transparent",
-                color: selectedView === "line" ? MENU.activeText : UI.textSecondary,
-                border: "none",
-                borderRadius: "10px",
-                padding: "8px 8px",
-                fontSize: "0.95rem",
-                fontWeight: 500,
-                textAlign: "center",
-                textDecoration: "none",
-                letterSpacing: "0.5px",
-                cursor: "pointer",
-                transition: "background 0.18s, color 0.15s",
-                marginBottom: "0px",
-                lineHeight: "1.4",
-                display: "block",
-                width: "100%",
-              }}
-            >
-              Line
-            </button>
-          </div>
-          
-          {/* Pie Chart - Light Green */}
-          <div style={{ background: MENU.green, borderRadius: "10px", padding: "4px", border: `1px solid ${UI.outline}` }}>
-            <button
-              onClick={() => setSelectedView("pie")}
-              style={{
-                background: selectedView === "pie" ? MENU.greenActive : "transparent",
-                color: selectedView === "pie" ? MENU.activeText : UI.textSecondary,
-                border: "none",
-                borderRadius: "10px",
-                padding: "8px 8px",
-                fontSize: "0.95rem",
-                fontWeight: 500,
-                textAlign: "center",
-                textDecoration: "none",
-                letterSpacing: "0.5px",
-                cursor: "pointer",
-                transition: "background 0.18s, color 0.15s",
-                marginBottom: "0px",
-                lineHeight: "1.4",
-                display: "block",
-                width: "100%",
-              }}
-            >
-              Pie Chart
-            </button>
-          </div>
-
-          {/* Rates — cumulative planned vs actual */}
-          <div style={{ background: "#E8D4F5", borderRadius: "10px", padding: "4px", border: `1px solid ${UI.outline}` }}>
-            <button
-              onClick={() => setSelectedView("rates")}
-              style={{
-                background: selectedView === "rates" ? "#8E44AD" : "transparent",
-                color: selectedView === "rates" ? MENU.activeText : UI.textSecondary,
-                border: "none",
-                borderRadius: "10px",
-                padding: "8px 8px",
-                fontSize: "0.95rem",
-                fontWeight: 500,
-                textAlign: "center",
-                textDecoration: "none",
-                letterSpacing: "0.5px",
-                cursor: "pointer",
-                transition: "background 0.18s, color 0.15s",
-                marginBottom: "0px",
-                lineHeight: "1.4",
-                display: "block",
-                width: "100%",
-              }}
-            >
-              Rates
-            </button>
-          </div>
-
-          {/* Targets — monthly job counts (VIC / QLD / Green) */}
-          <div style={{ background: "#FFF3E0", borderRadius: "10px", padding: "4px", border: `1px solid ${UI.outline}` }}>
-            <button
-              onClick={() => setSelectedView("targets")}
-              style={{
-                background: selectedView === "targets" ? "#E65100" : "transparent",
-                color: selectedView === "targets" ? MENU.activeText : UI.textSecondary,
-                border: "none",
-                borderRadius: "10px",
-                padding: "8px 8px",
-                fontSize: "0.95rem",
-                fontWeight: 500,
-                textAlign: "center",
-                textDecoration: "none",
-                letterSpacing: "0.5px",
-                cursor: "pointer",
-                transition: "background 0.18s, color 0.15s",
-                marginBottom: "0px",
-                lineHeight: "1.4",
-                display: "block",
-                width: "100%",
-              }}
-            >
-              Targets
-            </button>
-          </div>
-          
-          <div style={{ flex: 1 }} />
-          
-          {/* Back to Sales - Light Red */}
-          <div style={{ background: MENU.red, borderRadius: "10px", padding: "4px", border: `1px solid ${UI.outline}` }}>
-            <Link
-              to="/sales-totals"
-              style={{
-                background: "transparent",
-                color: UI.textSecondary,
-                border: "none",
-                borderRadius: "10px",
-                padding: "8px 8px",
-                fontSize: "0.95rem",
-                fontWeight: 500,
-                textAlign: "center",
-                textDecoration: "none",
-                letterSpacing: "0.5px",
-                cursor: "pointer",
-                transition: "background 0.18s, color 0.15s",
-                marginBottom: "0px",
-                lineHeight: "1.4",
-                display: "block",
-              }}
-            >
-              ← Back to Sales
-            </Link>
-          </div>
+          <button type="button" onClick={() => setSelectedView("bar")} style={analyticsViewBtn("bar", "Bar Graph", MENU.blue, MENU.blueActive)}>
+            BAR GRAPH
+          </button>
+          <button type="button" onClick={() => setSelectedView("line")} style={analyticsViewBtn("line", "Line", MENU.blue, MENU.blueActive)}>
+            LINE
+          </button>
+          <button type="button" onClick={() => setSelectedView("pie")} style={analyticsViewBtn("pie", "Pie Chart", MENU.green, MENU.greenActive)}>
+            PIE CHART
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelectedView("rates")}
+            style={analyticsViewBtn("rates", "Rates", "#E8D4F5", "#8E44AD")}
+          >
+            RATES
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelectedView("targets")}
+            style={analyticsViewBtn("targets", "Targets", "#FFF3E0", "#E65100")}
+          >
+            TARGETS
+          </button>
         </div>
-
-        {/* Section 3: Content */}
         <div
-          className="content-section"
           style={{
-            background: SECTION_GREY,
-            borderRadius: "18px",
-            flex: 1,
-            minHeight: "758px",
-            height: "758px",
-            boxShadow: "0 4px 24px rgba(0,0,0,0.10)",
-            padding: "24px 32px",
-            boxSizing: "border-box",
-            overflow: "auto",
-            overflowX: "hidden",
-            color: MONUMENT,
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
-            justifyContent: "center",
+            justifyContent: "flex-start",
+            width: "100%",
             minWidth: 0,
           }}
         >
@@ -1482,20 +1332,15 @@ export default function SalesAnalytics() {
                   />
                 </>
               ) : selectedView === "line" ? (
-                <>
-                  <h2 style={{ fontSize: "1.15rem", marginTop: 0, color: MONUMENT, marginBottom: "32px" }}>
-                    Monthly Sales for {periodLabel}
-                  </h2>
-                  <MonthlyCompareLineChart
-                    monthlyData={monthlyData}
-                    previousYearData={previousYearData}
-                    showVic={showBarVic}
-                    showQld={showBarQld}
-                    showGreen={showBarGreen}
-                    showLastYear={showLastYearOutline}
-                    formatCurrency={formatCurrency}
-                  />
-                </>
+                <MonthlyCompareLineChart
+                  monthlyData={monthlyData}
+                  previousYearData={previousYearData}
+                  showVic={showBarVic}
+                  showQld={showBarQld}
+                  showGreen={showBarGreen}
+                  showLastYear={showLastYearOutline}
+                  formatCurrency={formatCurrency}
+                />
               ) : selectedView === "targets" ? (
                 <>
                   <h2 style={{ fontSize: "1.15rem", marginTop: 0, color: MONUMENT, marginBottom: "24px" }}>
@@ -1576,29 +1421,30 @@ export default function SalesAnalytics() {
                 </>
               ) : (
                 <>
-                  <h2 style={{ fontSize: "1.15rem", marginTop: 0, color: MONUMENT, marginBottom: "32px" }}>
-                    Monthly Sales for {periodLabel}
-                  </h2>
                   <div style={{ width: "100%", maxWidth: "1240px", position: "relative", display: "flex" }}>
                     {/* Y-axis scale */}
-                    <div style={{ width: "60px", flexShrink: 0, position: "relative", height: "600px", marginRight: "8px" }}>
+                    <div
+                      style={{
+                        width: "60px",
+                        flexShrink: 0,
+                        position: "relative",
+                        height: `${MONTHLY_CHART_HEIGHT}px`,
+                        marginRight: "8px",
+                      }}
+                    >
                       {(() => {
-                        const maxJobsRounded = 50; // Fixed scale: always 0-50 jobs
-                        // Number of increments (0, 5, 10, ..., 50)
+                        const maxJobsRounded = MONTHLY_CHART_MAX_JOBS;
                         const numIncrements = maxJobsRounded / 5;
-                        // Calculate the usable height (550px for bars, same as bar scaling)
-                        const barAreaHeight = 550;
-                        const chartHeight = 600;
-                        const bottomOffset = (chartHeight - barAreaHeight) / 2; // Center the bar area
-                        
+                        const barAreaHeight = MONTHLY_BAR_AREA_HEIGHT;
+                        const bottomOffset = MONTHLY_CHART_BOTTOM_OFFSET;
+
                         return (
                           <>
                             {Array.from({ length: numIncrements + 1 }, (_, i) => {
                               const jobCount = i * 5;
-                              // Position based on bar area, not full chart height
                               const positionFromBottom = (jobCount / maxJobsRounded) * barAreaHeight;
                               const bottomPosition = bottomOffset + positionFromBottom;
-                              
+
                               return (
                                 <div
                                   key={i}
@@ -1621,25 +1467,32 @@ export default function SalesAnalytics() {
                         );
                       })()}
                     </div>
-                    
+
                     {/* Chart area */}
                     <div style={{ flex: 1, position: "relative" }}>
                       {/* Grid lines */}
-                      <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: "600px", pointerEvents: "none", padding: "0 10px" }}>
+                      <div
+                        style={{
+                          position: "absolute",
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          height: `${MONTHLY_CHART_HEIGHT}px`,
+                          pointerEvents: "none",
+                          padding: "0 10px",
+                        }}
+                      >
                         {(() => {
-                          const maxJobsRounded = 50; // Fixed scale: always 0-50 jobs
-                          const numIncrements = maxJobsRounded / 5; // 11 lines (0, 5, 10, ..., 50)
-                          // Calculate the usable height (550px for bars, same as bar scaling)
-                          const barAreaHeight = 550;
-                          const chartHeight = 600;
-                          const bottomOffset = (chartHeight - barAreaHeight) / 2; // Center the bar area
-                          
+                          const maxJobsRounded = MONTHLY_CHART_MAX_JOBS;
+                          const numIncrements = maxJobsRounded / 5;
+                          const barAreaHeight = MONTHLY_BAR_AREA_HEIGHT;
+                          const bottomOffset = MONTHLY_CHART_BOTTOM_OFFSET;
+
                           return Array.from({ length: numIncrements + 1 }, (_, i) => {
                             const jobCount = i * 5;
-                            // Position based on bar area, not full chart height
                             const positionFromBottom = (jobCount / maxJobsRounded) * barAreaHeight;
                             const bottomPosition = bottomOffset + positionFromBottom;
-                            
+
                             return (
                               <div
                                 key={i}
@@ -1657,15 +1510,25 @@ export default function SalesAnalytics() {
                           });
                         })()}
                       </div>
-                      
-                      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: "4px", height: "600px", padding: "0 10px", position: "relative" }}>
+
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "flex-end",
+                          justifyContent: "space-between",
+                          gap: "4px",
+                          height: `${MONTHLY_CHART_HEIGHT}px`,
+                          padding: "0 10px",
+                          position: "relative",
+                        }}
+                      >
                       {monthlyData.map((month, index) => {
-                        const maxJobsRounded = 50; // Fixed scale: always 0-50 jobs
-                        
-                        // Scale bars based on job count (0-50 jobs scale)
-                        const vicBarHeight = (month.vicSalesCount / maxJobsRounded) * 550;
-                        const qldBarHeight = (month.qldSalesCount / maxJobsRounded) * 550;
-                        const greenStreamBarHeight = (month.greenStreamSalesCount / maxJobsRounded) * 550;
+                        const maxJobsRounded = MONTHLY_CHART_MAX_JOBS;
+                        const barAreaHeight = MONTHLY_BAR_AREA_HEIGHT;
+
+                        const vicBarHeight = (month.vicSalesCount / maxJobsRounded) * barAreaHeight;
+                        const qldBarHeight = (month.qldSalesCount / maxJobsRounded) * barAreaHeight;
+                        const greenStreamBarHeight = (month.greenStreamSalesCount / maxJobsRounded) * barAreaHeight;
 
                         const barSegments = [];
                         if (showBarGreen && greenStreamBarHeight > 0) {
@@ -1724,11 +1587,11 @@ export default function SalesAnalytics() {
                           if (showBarGreen) prevVisibleCount += prevMonth.greenStreamSalesCount;
                         }
                         const prevTotalBarHeight =
-                          prevVisibleCount > 0 ? (prevVisibleCount / maxJobsRounded) * 550 : 0;
+                          prevVisibleCount > 0 ? (prevVisibleCount / maxJobsRounded) * barAreaHeight : 0;
 
-                        const tgtVicH = (monthlySalesTargets.vic / maxJobsRounded) * 550;
-                        const tgtQldH = (monthlySalesTargets.qld / maxJobsRounded) * 550;
-                        const tgtGreenH = (monthlySalesTargets.greenStreams / maxJobsRounded) * 550;
+                        const tgtVicH = (monthlySalesTargets.vic / maxJobsRounded) * barAreaHeight;
+                        const tgtQldH = (monthlySalesTargets.qld / maxJobsRounded) * barAreaHeight;
+                        const tgtGreenH = (monthlySalesTargets.greenStreams / maxJobsRounded) * barAreaHeight;
                         const dashVic = `2px dashed ${TARGET_OUTLINE_COLORS.vic}`;
                         const dashQld = `2px dashed ${TARGET_OUTLINE_COLORS.qld}`;
                         const dashGreen = `2px dashed ${TARGET_OUTLINE_COLORS.greenStreams}`;
@@ -1800,7 +1663,7 @@ export default function SalesAnalytics() {
                                 : `${Math.max(0, remG)} left to hit annual (Dec)`;
                             adjustedTargetSegments.push({
                               key: "green",
-                              h: (displayG / maxJobsRounded) * 550,
+                              h: (displayG / maxJobsRounded) * barAreaHeight,
                               dash: `2px dotted ${TARGET_OUTLINE_COLORS.greenStreams}`,
                               labelValue: adjIntG,
                               title:
@@ -1827,7 +1690,7 @@ export default function SalesAnalytics() {
                                 : `${Math.max(0, remQ)} left to hit annual (Dec)`;
                             adjustedTargetSegments.push({
                               key: "qld",
-                              h: (displayQ / maxJobsRounded) * 550,
+                              h: (displayQ / maxJobsRounded) * barAreaHeight,
                               dash: `2px dotted ${TARGET_OUTLINE_COLORS.qld}`,
                               labelValue: adjIntQ,
                               title:
@@ -1854,7 +1717,7 @@ export default function SalesAnalytics() {
                                 : `${Math.max(0, remV)} left to hit annual (Dec)`;
                             adjustedTargetSegments.push({
                               key: "vic",
-                              h: (displayV / maxJobsRounded) * 550,
+                              h: (displayV / maxJobsRounded) * barAreaHeight,
                               dash: `2px dotted ${TARGET_OUTLINE_COLORS.vic}`,
                               labelValue: adjIntV,
                               title:
@@ -2031,6 +1894,11 @@ export default function SalesAnalytics() {
                                       maxHeight: `${seg.height}px`,
                                       flex: "0 0 auto",
                                       backgroundColor: seg.bg,
+                                      border: `1px solid ${MONUMENT}`,
+                                      // Overlap shared edges so VIC/QLD/IP meets read as one line
+                                      marginTop: si > 0 ? -1 : 0,
+                                      position: "relative",
+                                      zIndex: si + 1,
                                       borderRadius: barBorderRadius,
                                       display: "flex",
                                       flexDirection: "column",
@@ -2174,6 +2042,6 @@ export default function SalesAnalytics() {
           )}
         </div>
       </div>
-    </div>
+    </SalesWorkspaceLayout>
   );
 }

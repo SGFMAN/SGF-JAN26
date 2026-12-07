@@ -1,0 +1,35 @@
+﻿<!DOCTYPE html>
+<html><head><meta charset=utf-8><title>Car Check</title>
+<style>html,body{margin:0;height:100%;background:#87a}canvas{display:block;width:100%;height:100%}</style>
+</head><body>
+<script type=importmap>{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type=module>
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x88aa88);
+const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,0.1,200);
+camera.position.set(6,3,8);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+new OrbitControls(camera,renderer.domElement);
+scene.add(new THREE.AmbientLight(0xffffff,0.8));
+scene.add(new THREE.DirectionalLight(0xffffff,1.2));
+scene.add(new THREE.GridHelper(20,20));
+const gltf=await new GLTFLoader().loadAsync('/models/grandTheftDaddy/pajero.glb?t='+Date.now());
+const model=gltf.scene;
+const box=new THREE.Box3().setFromObject(model);
+const size=box.getSize(new THREE.Vector3());
+const longest=Math.max(size.x,size.y,size.z)||1;
+model.scale.setScalar(4.6/longest);
+box.setFromObject(model); const c=box.getCenter(new THREE.Vector3());
+model.position.x-=c.x; model.position.z-=c.z; model.position.y-=box.min.y;
+scene.add(model);
+const b2=new THREE.Box3().setFromObject(model); const s2=b2.getSize(new THREE.Vector3());
+document.title='OK '+s2.x.toFixed(2)+'x'+s2.y.toFixed(2)+'x'+s2.z.toFixed(2)+' meshes='+model.children.length;
+window.__OK=true;
+function tick(){requestAnimationFrame(tick);renderer.render(scene,camera);} tick();
+</script></body></html>

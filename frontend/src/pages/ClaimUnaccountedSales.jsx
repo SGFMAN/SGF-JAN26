@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import SalesFiguresPage from "../components/SalesFiguresPage";
 import { useSalesPersonFiguresData } from "../hooks/useSalesPersonFiguresData";
+import { UI } from "../utils/uiThemeTokens.js";
 import "./salesLeaderboard.css";
 
 export default function ClaimUnaccountedSales() {
@@ -12,14 +13,17 @@ export default function ClaimUnaccountedSales() {
   return (
     <SalesFiguresPage
       title="Claim Unaccounted Sales"
-      backTo={boardTo}
-      backLabel="← Back to the Race"
       selectedYear={data.selectedYear}
       onYearChange={data.setSelectedYear}
       yearView={data.yearView}
       onYearViewToggle={data.handleYearViewToggle}
       yearViewToggleLabel={data.yearViewToggleLabel}
       availablePeriods={data.availablePeriods}
+      toolbar={
+        <Link to={boardTo} style={{ color: UI.textSecondary, fontWeight: 600 }}>
+          ← Back to the Race
+        </Link>
+      }
     >
       {data.loading && <p style={{ margin: 0 }}>Loading…</p>}
       {data.error && <p style={{ margin: 0, color: "#cc3333" }}>Error: {data.error}</p>}

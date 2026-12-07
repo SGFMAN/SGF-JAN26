@@ -1,19 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
-import MainSidebarMenu from "../components/MainSidebarMenu";
+import SalesPageLayout from "../components/SalesPageLayout";
 import ModalBackdrop from "../components/ModalBackdrop";
 import NewProject2 from "./NewProject_2_ClientDetails";
-import QuoteCallbackLists from "./QuoteCallbackLists";
 import { getApiHeaders } from "../utils/auth";
-import useAppLogo from "../hooks/useAppLogo.js";
 import { useToolsAccess } from "../hooks/useToolsAccess.js";
-import { parseAustralianAddress, STATE_OPTIONS } from "../utils/parseAustralianAddress.js";
+import { extractQuoteDetailsFromPdf } from "../utils/extractQuoteDetailsFromPdf.js";
+import { deriveStateFromText, STATE_OPTIONS } from "../utils/parseAustralianAddress.js";
 import { buildSavedButtonStyle, ensureUiButtonStylesLoaded } from "../utils/uiButtonStyles.js";
 import { UI, STREAM } from "../utils/uiThemeTokens.js";
 
 const MONUMENT = UI.textPrimary;
 const SECTION_GREY = UI.panelBg;
-const LIGHT_MONUMENT = UI.pageBg;
 const WHITE = UI.cardBg;
 const PAGE_TEXT = UI.pageText;
 const GRID_LINE = "#c5c9ce";
@@ -21,6 +18,49 @@ const HEADER_BG = "#e8eaed";
 const API_URL = "";
 const QUOTE_DELETE_BUTTON_ID = 2;
 const QUOTE_HOTLIST_BUTTON_ID = 3;
+const PDF_DROP_ZONE_HEIGHT = 132;
+const PDF_DROP_ZONE_WIDTH = PDF_DROP_ZONE_HEIGHT * 2;
+
+function todayDateAdded() {
+  const d = new Date();
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const yyyy = d.getFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+function emptyPdfQuoteForm() {
+  return {
+    dateAdded: todayDateAdded(),
+    name: "",
+    email: "",
+    phone: "",
+    street: "",
+    suburb: "",
+    state: "",
+  };
+}
+
+/** Auto-format AU mobile as XXXX-XXX-XXX while typing / after PDF scan. */
+function formatQuotePhoneDisplay(raw) {
+  let digits = String(raw || "").replace(/\D/g, "");
+  if (digits.startsWith("61") && digits.length >= 11) {
+    digits = `0${digits.slice(2)}`;
+  }
+  digits = digits.slice(0, 10);
+  if (!digits) return "";
+  if (digits.length <= 4) return digits;
+  if (digits.length <= 7) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+  return `${digits.slice(0, 4)}-${digits.slice(4, 7)}-${digits.slice(7)}`;
+}
+
+/** Multi-word suburbs ok; strip commas/punctuation (e.g. "Juniper," → "Juniper"). */
+function cleanQuoteSuburb(value) {
+  return String(value || "")
+    .replace(/[^\p{L}\p{N}\s'-]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 const emptyQuote = () => ({
   created_at: null,
@@ -344,21 +384,15 @@ function QuoteSheetRow({ value, disabled, onActiveChange, onContactChange, trail
   );
 }
 
-/** Sales-only quotes (projects with status Quote) — Excel-style rows; paste address to add. */
+/** Sales-only quotes (projects with status Quote) — Excel-style rows; drop PDF to add. */
 export default function NewPage() {
-  const location = useLocation();
-  const logo = useAppLogo();
   const { isAdmin } = useToolsAccess();
-  const pasteRef = useRef(null);
   const searchRef = useRef(null);
   const [quotes, setQuotes] = useState([]);
   const [edits, setEdits] = useState({});
   const [searchQuery, setSearchQuery] = useState("");
-  const [pasteBox, setPasteBox] = useState("");
-  const [newQuotePasteOpen, setNewQuotePasteOpen] = useState(false);
   const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [addressForm, setAddressForm] = useState({ state: "", street: "", suburb: "" });
-  const [rawPaste, setRawPaste] = useState("");
   const [clientModalOpen, setClientModalOpen] = useState(false);
   const [clientForm, setClientForm] = useState({ clientName: "", email: "", phone: "" });
   const [editingQuoteId, setEditingQuoteId] = useState(null);
@@ -366,8 +400,14 @@ export default function NewPage() {
   const [savingId, setSavingId] = useState(null);
   const [savingAction, setSavingAction] = useState(null);
   const [error, setError] = useState(null);
-  const [showCallbackLists, setShowCallbackLists] = useState(false);
   const [, setUiButtonStyleRevision] = useState(0);
+  const [pdfDragOver, setPdfDragOver] = useState(false);
+  const [pdfReading, setPdfReading] = useState(false);
+  const [pdfFormOpen, setPdfFormOpen] = useState(false);
+  const [pdfForm, setPdfForm] = useState(emptyPdfQuoteForm);
+  const [pdfAddressPaste, setPdfAddressPaste] = useState("");
+  const [pdfFileName, setPdfFileName] = useState("");
+  const [pdfHint, setPdfHint] = useState("");
 
   useEffect(() => {
     void ensureUiButtonStylesLoaded();
@@ -415,67 +455,224 @@ export default function NewPage() {
     return () => clearInterval(timer);
   }, [loadQuotes]);
 
-  useEffect(() => {
-    if (!newQuotePasteOpen) return;
-    requestAnimationFrame(() => pasteRef.current?.focus());
-  }, [newQuotePasteOpen]);
-
   const filteredQuotes = useMemo(
     () => quotes.filter((quote) => quoteMatchesSearch(edits[quote.id] || quote, searchQuery)),
     [quotes, edits, searchQuery]
   );
-
-  function openNewQuotePasteModal() {
-    setPasteBox("");
-    setNewQuotePasteOpen(true);
-  }
-
-  function closeNewQuotePasteModal() {
-    setNewQuotePasteOpen(false);
-    setPasteBox("");
-  }
-
-  function openAddressModalFromPaste(text) {
-    const trimmed = String(text || "").trim();
-    if (!trimmed) return;
-    const parsed = parseAustralianAddress(trimmed);
-    setRawPaste(trimmed);
-    setAddressForm({
-      state: parsed.state || "",
-      street: parsed.street || "",
-      suburb: parsed.suburb || "",
-    });
-    setNewQuotePasteOpen(false);
-    setPasteBox("");
-    setAddressModalOpen(true);
-  }
-
-  function handlePasteBoxPaste(e) {
-    const text = e.clipboardData?.getData("text") ?? "";
-    if (!String(text).trim()) return;
-    e.preventDefault();
-    openAddressModalFromPaste(text);
-  }
-
-  function handlePasteBoxKeyDown(e) {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    openAddressModalFromPaste(pasteBox);
-  }
 
   function cancelQuoteModalFlow() {
     setClientModalOpen(false);
     setClientForm({ clientName: "", email: "", phone: "" });
     setAddressModalOpen(false);
     setEditingQuoteId(null);
-    setRawPaste("");
     setAddressForm({ state: "", street: "", suburb: "" });
+  }
+
+  function openEmptyPdfQuoteForm() {
+    setPdfForm(emptyPdfQuoteForm());
+    setPdfAddressPaste("");
+    setPdfFileName("");
+    setPdfHint("Fill in the fields and press Add.");
+    setPdfFormOpen(true);
+  }
+
+  function closePdfQuoteForm() {
+    setPdfFormOpen(false);
+    setPdfForm(emptyPdfQuoteForm());
+    setPdfAddressPaste("");
+    setPdfFileName("");
+    setPdfHint("");
+    setPdfDragOver(false);
+  }
+
+  function handlePdfAddressPasteChange(e) {
+    const value = e.target.value;
+    setPdfAddressPaste(value);
+
+    let street = "";
+    let suburb = "";
+    let state = "";
+
+    if (value.includes(",")) {
+      const parts = value.split(",").map((part) => part.trim()).filter((part) => part);
+      if (parts.length > 0) street = parts[0].replace(/[/\\]/g, "_");
+      const suburbParts = [];
+      for (let i = 1; i < parts.length; i += 1) {
+        const derived = deriveStateFromText(parts[i]);
+        if (derived) {
+          state = derived;
+          continue;
+        }
+        suburbParts.push(parts[i].replace(/[/\\]/g, "_"));
+      }
+      suburb = suburbParts.join(" ");
+      if (!state) state = deriveStateFromText(value);
+    } else {
+      const parts = value.trim().split(/\s+/);
+      if (parts.length >= 2) {
+        let stateIndex = -1;
+        for (let i = parts.length - 1; i >= 0; i -= 1) {
+          const derived = deriveStateFromText(parts[i]);
+          if (derived) {
+            stateIndex = i;
+            state = derived;
+            break;
+          }
+        }
+        if (stateIndex > 0) {
+          suburb = parts.slice(stateIndex - 1, stateIndex).join(" ").replace(/[/\\]/g, "_");
+          street = parts.slice(0, stateIndex - 1).join(" ").replace(/[/\\]/g, "_");
+        } else {
+          suburb = parts.slice(-1)[0].replace(/[/\\]/g, "_");
+          street = parts.slice(0, -1).join(" ").replace(/[/\\]/g, "_");
+          state = deriveStateFromText(value);
+        }
+      } else {
+        street = value.replace(/[/\\]/g, "_");
+        state = deriveStateFromText(value);
+      }
+    }
+
+    setPdfForm((prev) => ({
+      ...prev,
+      street,
+      suburb: cleanQuoteSuburb(suburb),
+      state,
+    }));
+  }
+
+  async function handlePdfFile(file) {
+    if (!file) return;
+    const isPdf =
+      String(file.type || "").toLowerCase() === "application/pdf" ||
+      String(file.name || "").toLowerCase().endsWith(".pdf");
+    if (!isPdf) {
+      alert("Please drop a PDF file.");
+      return;
+    }
+    try {
+      setPdfReading(true);
+      const found = await extractQuoteDetailsFromPdf(file);
+      const stateRaw = String(found.state || "").trim().toUpperCase();
+      setPdfForm({
+        dateAdded: found.dateAdded || todayDateAdded(),
+        name: found.name || "",
+        email: found.email || "",
+        phone: formatQuotePhoneDisplay(found.phone || ""),
+        street: found.street || "",
+        suburb: found.suburb || "",
+        state: STATE_OPTIONS.includes(stateRaw) ? stateRaw : stateRaw,
+      });
+      setPdfAddressPaste("");
+      setPdfFileName(found.fileName || file.name || "");
+      const hasAny =
+        found.name || found.email || found.phone || found.street || found.suburb || found.state || found.dateAdded;
+      setPdfHint(
+        hasAny
+          ? "Here’s what I think I found — edit anything before adding."
+          : "Couldn’t read much from this PDF — edit the fields and press Add."
+      );
+      setPdfFormOpen(true);
+    } catch (err) {
+      console.error(err);
+      setPdfForm(emptyPdfQuoteForm());
+      setPdfAddressPaste("");
+      setPdfFileName(file.name || "");
+      setPdfHint("Couldn’t read this PDF — edit the fields and press Add.");
+      setPdfFormOpen(true);
+    } finally {
+      setPdfReading(false);
+      setPdfDragOver(false);
+    }
+  }
+
+  function handlePdfDragOver(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    setPdfDragOver(true);
+  }
+
+  function handlePdfDragLeave(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    setPdfDragOver(false);
+  }
+
+  function handlePdfDrop(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    setPdfDragOver(false);
+    const file = e.dataTransfer?.files?.[0];
+    void handlePdfFile(file);
+  }
+
+  async function handleAddQuoteFromPdfForm() {
+    const state = String(pdfForm.state || "").trim().toUpperCase();
+    const street = String(pdfForm.street || "").trim();
+    const suburb = String(pdfForm.suburb || "").trim();
+    const name = String(pdfForm.name || "").trim();
+    const email = String(pdfForm.email || "").trim();
+    const phone = String(pdfForm.phone || "").replace(/\D/g, "");
+    const dateAdded = String(pdfForm.dateAdded || "").trim();
+
+    if (!street) {
+      alert("Please enter street");
+      return;
+    }
+    if (!suburb) {
+      alert("Please enter suburb");
+      return;
+    }
+    if (!STATE_OPTIONS.includes(state)) {
+      alert("Please select state (VIC or QLD)");
+      return;
+    }
+
+    try {
+      setSavingId("new");
+      setError(null);
+      const res = await fetch(`${API_URL}/api/quotes`, {
+        method: "POST",
+        headers: getApiHeaders(),
+        body: JSON.stringify({
+          state,
+          street,
+          suburb,
+          name,
+          email,
+          phone,
+          active: true,
+          contact: false,
+          created_at: dateAdded || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Failed (${res.status})`);
+      const row = {
+        ...data,
+        state: data.state || state,
+        street: data.street || street,
+        suburb: data.suburb || suburb,
+        name: data.name || name,
+        email: data.email || email,
+        phone: data.phone || phone,
+      };
+      const normalised = quoteFromApi(row);
+      if (row.id != null) {
+        setQuotes((prev) => [row, ...prev.filter((q) => q.id !== row.id)]);
+        setEdits((prev) => ({ ...prev, [row.id]: normalised }));
+      }
+      closePdfQuoteForm();
+    } catch (err) {
+      alert(err.message || "Failed to add quote");
+    } finally {
+      setSavingId(null);
+    }
   }
 
   function openEditQuote(quoteId) {
     const q = edits[quoteId] || emptyQuote();
     setEditingQuoteId(quoteId);
-    setRawPaste("");
     setAddressForm({
       state: String(q.state || "").trim().toUpperCase(),
       street: q.street || "",
@@ -507,9 +704,6 @@ export default function NewPage() {
     }
     setAddressForm({ state, street, suburb });
     setAddressModalOpen(false);
-    if (editingQuoteId == null) {
-      setClientForm({ clientName: "", email: "", phone: "" });
-    }
     setClientModalOpen(true);
   }
 
@@ -519,6 +713,7 @@ export default function NewPage() {
   }
 
   async function handleClientModalNext() {
+    if (editingQuoteId == null) return;
     const state = String(addressForm.state || "").trim().toUpperCase();
     const street = String(addressForm.street || "").trim();
     const suburb = String(addressForm.suburb || "").trim();
@@ -530,11 +725,10 @@ export default function NewPage() {
       return;
     }
 
-    const isEdit = editingQuoteId != null;
-    const existing = isEdit ? edits[editingQuoteId] || emptyQuote() : emptyQuote();
+    const existing = edits[editingQuoteId] || emptyQuote();
 
     try {
-      setSavingId(isEdit ? editingQuoteId : "new");
+      setSavingId(editingQuoteId);
       setError(null);
       const payload = {
         ...existing,
@@ -544,16 +738,12 @@ export default function NewPage() {
         name,
         email,
         phone,
-        ...(isEdit ? {} : { active: true, contact: false }),
       };
-      const res = await fetch(
-        isEdit ? `${API_URL}/api/quotes/${editingQuoteId}` : `${API_URL}/api/quotes`,
-        {
-          method: isEdit ? "PUT" : "POST",
-          headers: getApiHeaders(),
-          body: JSON.stringify(payload),
-        }
-      );
+      const res = await fetch(`${API_URL}/api/quotes/${editingQuoteId}`, {
+        method: "PUT",
+        headers: getApiHeaders(),
+        body: JSON.stringify(payload),
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `Failed (${res.status})`);
       const row = {
@@ -567,16 +757,12 @@ export default function NewPage() {
       };
       const normalised = quoteFromApi(row);
       if (row.id != null) {
-        if (isEdit) {
-          setQuotes((prev) => prev.map((q) => (q.id === row.id ? row : q)));
-        } else {
-          setQuotes((prev) => [row, ...prev.filter((q) => q.id !== row.id)]);
-        }
+        setQuotes((prev) => prev.map((q) => (q.id === row.id ? row : q)));
         setEdits((prev) => ({ ...prev, [row.id]: normalised }));
       }
       cancelQuoteModalFlow();
     } catch (err) {
-      alert(err.message || (isEdit ? "Failed to update quote" : "Failed to add quote"));
+      alert(err.message || "Failed to update quote");
     } finally {
       setSavingId(null);
     }
@@ -698,16 +884,7 @@ export default function NewPage() {
   const busy = savingId === "new" || (editingQuoteId != null && savingId === editingQuoteId);
 
   return (
-    <div
-      className="page-container project-list-page"
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: LIGHT_MONUMENT,
-        minHeight: "100vh",
-        width: "100vw",
-      }}
-    >
+    <>
       <style>{`
         .project-list-page tr.quote-sheet-row {
           cursor: pointer;
@@ -716,181 +893,85 @@ export default function NewPage() {
           background: ${STREAM.vicBlue} !important;
         }
       `}</style>
-      <div
-        style={{
-          margin: "32px auto 14px auto",
-          width: "calc(100vw - 64px)",
-          maxWidth: "100%",
-          display: "flex",
-          alignItems: "center",
-          padding: "0 32px",
-          boxSizing: "border-box",
-          justifyContent: "center",
-          position: "relative",
-        }}
-      >
-        <Link to="/projects" style={{ position: "absolute", left: "40px", cursor: "pointer" }}>
-          <img src={logo} alt="SGF Logo" style={{ width: "120px", height: "auto" }} />
-        </Link>
-        <h1
-          style={{
-            margin: 0,
-            fontSize: "2.4rem",
-            fontWeight: 700,
-            color: PAGE_TEXT,
-            letterSpacing: "1px",
-          }}
-        >
-          Quotes
-        </h1>
-      </div>
-
-      <div
-        className="sections-container"
-        style={{
-          display: "flex",
-          width: "calc(100vw - 64px)",
-          maxWidth: "100%",
-          marginLeft: "auto",
-          marginRight: "auto",
-          gap: "32px",
-          boxSizing: "border-box",
-        }}
-      >
-        <div
-          className="sidebar-menu"
-          style={{
-            background: SECTION_GREY,
-            borderRadius: "16px",
-            width: "200px",
-            minWidth: "200px",
-            boxShadow: "0 4px 24px rgba(0,0,0,0.13)",
-            padding: "32px 12px",
-            boxSizing: "border-box",
-            flexShrink: 0,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "stretch",
-            gap: "18px",
-            color: MONUMENT,
-            alignSelf: "flex-start",
-          }}
-        >
-          <MainSidebarMenu activePath={location.pathname} />
-          <div style={{ flex: 1 }} />
-        </div>
-
-        <div
-          className="content-section"
-          style={{
-            background: SECTION_GREY,
-            borderRadius: "18px",
-            flex: 1,
-            minWidth: 0,
-            minHeight: 0,
-            boxShadow: "0 4px 24px rgba(0,0,0,0.10)",
-            padding: "20px 22px",
-            boxSizing: "border-box",
-            color: MONUMENT,
-            display: "flex",
-            flexDirection: "column",
-            gap: "12px",
-            overflow: "hidden",
-          }}
-        >
+      <SalesPageLayout title="Quotes" contentStyle={{ gap: "12px", overflow: "hidden" }}>
           <div
             style={{
               display: "flex",
               gap: "12px",
-              alignItems: "center",
+              alignItems: "flex-start",
               flexShrink: 0,
             }}
           >
-            {showCallbackLists ? (
-              <button
-                type="button"
-                onClick={() => setShowCallbackLists(false)}
-                style={{
-                  background: MONUMENT,
-                  color: PAGE_TEXT,
-                  border: "none",
-                  borderRadius: "10px",
-                  padding: "10px 20px",
-                  fontSize: "1rem",
-                  fontWeight: 500,
-                  cursor: "pointer",
-                  whiteSpace: "nowrap",
-                  flexShrink: 0,
-                }}
-              >
-                Back to Quotes
-              </button>
-            ) : (
-              <>
-                <input
-                  ref={searchRef}
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search name, email, address or phone"
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    padding: "10px 12px",
-                    borderRadius: "8px",
-                    border: `1px solid ${GRID_LINE}`,
-                    fontSize: "1rem",
-                    background: WHITE,
-                    color: MONUMENT,
-                    boxSizing: "border-box",
-                  }}
-                  autoComplete="off"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowCallbackLists(true)}
-                  style={{
-                    background: MONUMENT,
-                    color: PAGE_TEXT,
-                    border: "none",
-                    borderRadius: "10px",
-                    padding: "10px 20px",
-                    fontSize: "1rem",
-                    fontWeight: 500,
-                    cursor: "pointer",
-                    whiteSpace: "nowrap",
-                    flexShrink: 0,
-                  }}
-                >
-                  Call Back Lists
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={openNewQuotePasteModal}
-                  style={{
-                    background: MONUMENT,
-                    color: PAGE_TEXT,
-                    border: "none",
-                    borderRadius: "10px",
-                    padding: "10px 20px",
-                    fontSize: "1rem",
-                    fontWeight: 500,
-                    cursor: busy ? "default" : "pointer",
-                    opacity: busy ? 0.6 : 1,
-                    whiteSpace: "nowrap",
-                    flexShrink: 0,
-                  }}
-                >
-                  New Quote
-                </button>
-              </>
-            )}
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Drop a quote PDF here"
+              onClick={() => {
+                if (!pdfReading && !busy) openEmptyPdfQuoteForm();
+              }}
+              onKeyDown={(e) => {
+                if ((e.key === "Enter" || e.key === " ") && !pdfReading && !busy) {
+                  e.preventDefault();
+                  openEmptyPdfQuoteForm();
+                }
+              }}
+              onDragEnter={handlePdfDragOver}
+              onDragOver={handlePdfDragOver}
+              onDragLeave={handlePdfDragLeave}
+              onDrop={handlePdfDrop}
+              style={{
+                width: PDF_DROP_ZONE_WIDTH,
+                height: PDF_DROP_ZONE_HEIGHT,
+                borderRadius: "12px",
+                border: `2px dashed ${pdfDragOver ? MONUMENT : GRID_LINE}`,
+                background: pdfDragOver ? "#f0f2f4" : WHITE,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "4px",
+                padding: "10px",
+                boxSizing: "border-box",
+                textAlign: "center",
+                color: MONUMENT,
+                transition: "border-color 0.15s, background 0.15s",
+                cursor: pdfReading || busy ? "default" : "pointer",
+                opacity: pdfReading || busy ? 0.7 : 1,
+                userSelect: "none",
+                flexShrink: 0,
+              }}
+            >
+              <div style={{ fontSize: "0.82rem", fontWeight: 700, lineHeight: 1.2 }}>
+                {pdfReading ? "Reading…" : "Drop PDF"}
+              </div>
+              <div style={{ fontSize: "0.7rem", color: UI.textMuted, lineHeight: 1.25 }}>
+                {pdfReading ? "Scanning quote" : "or click to add"}
+              </div>
+            </div>
+            <input
+              ref={searchRef}
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search name, email, address or phone"
+              style={{
+                width: "25%",
+                maxWidth: "25%",
+                minWidth: 0,
+                padding: "10px 12px",
+                borderRadius: "8px",
+                border: `1px solid ${GRID_LINE}`,
+                fontSize: "1rem",
+                background: WHITE,
+                color: MONUMENT,
+                boxSizing: "border-box",
+                alignSelf: "flex-start",
+              }}
+              autoComplete="off"
+            />
           </div>
 
-          {showCallbackLists ? (
-            <QuoteCallbackLists />
-          ) : loading ? (
+          {loading ? (
             <div style={{ fontSize: "1rem" }}>Loading…</div>
           ) : error ? (
             <div style={{ color: "#cc3333", fontSize: "1rem" }}>Error: {error}</div>
@@ -957,7 +1038,7 @@ export default function NewPage() {
                           fontSize: "0.9rem",
                         }}
                       >
-                        No quotes yet — click New Quote to add one.
+                        No quotes yet — drop a PDF to add one.
                       </td>
                     </tr>
                   ) : filteredQuotes.length === 0 ? (
@@ -1024,27 +1105,28 @@ export default function NewPage() {
               </table>
             </div>
           )}
-        </div>
-      </div>
+      </SalesPageLayout>
 
-      {newQuotePasteOpen ? (
+      {pdfFormOpen ? (
         <ModalBackdrop>
           <div
             role="dialog"
             aria-modal="true"
-            aria-labelledby="new-quote-paste-title"
+            aria-labelledby="pdf-quote-form-title"
             style={{
               background: SECTION_GREY,
               borderRadius: "18px",
               padding: "32px",
               width: "90%",
-              maxWidth: "500px",
+              maxWidth: "520px",
+              maxHeight: "85vh",
+              overflow: "auto",
               boxShadow: "0 4px 24px rgba(0,0,0,0.2)",
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <h2
-              id="new-quote-paste-title"
+              id="pdf-quote-form-title"
               style={{
                 fontSize: "1.5rem",
                 fontWeight: 600,
@@ -1053,41 +1135,190 @@ export default function NewPage() {
                 color: MONUMENT,
               }}
             >
-              New Quote
+              Add quote
             </h2>
-            <p style={{ margin: "0 0 20px 0", fontSize: "0.85rem", color: UI.textMuted }}>
-              Paste an address to split into State, Street and Suburb.
+            <p style={{ margin: "0 0 20px 0", fontSize: "0.9rem", color: UI.textMuted }}>
+              {pdfHint || "Edit the fields and press Add."}
+              {pdfFileName ? ` (${pdfFileName})` : ""}
             </p>
-            <label
-              style={{
-                display: "block",
-                fontSize: "0.9rem",
-                color: UI.textMuted,
-                marginBottom: "6px",
-              }}
-            >
-              Paste address
-            </label>
-            <input
-              ref={pasteRef}
-              type="text"
-              value={pasteBox}
-              disabled={busy}
-              placeholder="e.g. 12 Ocean Ave, Bondi, QLD 2026"
-              onChange={(e) => setPasteBox(e.target.value)}
-              onPaste={handlePasteBoxPaste}
-              onKeyDown={handlePasteBoxKeyDown}
-              style={{
-                ...modalInputStyle,
-                background: "#f6f6f7",
-                border: `1px solid ${GRID_LINE}`,
-              }}
-              autoComplete="off"
-            />
+
+            <div style={{ marginBottom: "14px", display: "flex", gap: "12px", alignItems: "flex-end" }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <label style={{ display: "block", fontSize: "0.9rem", color: UI.textMuted, marginBottom: "6px" }}>
+                  Name
+                </label>
+                <input
+                  type="text"
+                  value={pdfForm.name}
+                  disabled={busy}
+                  onChange={(e) => setPdfForm((prev) => ({ ...prev, name: e.target.value }))}
+                  style={modalInputStyle}
+                  autoComplete="off"
+                />
+              </div>
+              <div style={{ flex: "0 0 auto" }}>
+                <label style={{ display: "block", fontSize: "0.9rem", color: UI.textMuted, marginBottom: "6px" }}>
+                  Phone
+                </label>
+                <input
+                  type="tel"
+                  value={pdfForm.phone}
+                  disabled={busy}
+                  onChange={(e) =>
+                    setPdfForm((prev) => ({
+                      ...prev,
+                      phone: formatQuotePhoneDisplay(e.target.value),
+                    }))
+                  }
+                  style={{
+                    ...modalInputStyle,
+                    width: "14ch",
+                    minWidth: "14ch",
+                  }}
+                  autoComplete="off"
+                />
+              </div>
+            </div>
+
+            <div style={{ marginBottom: "14px", display: "flex", gap: "12px", alignItems: "flex-end" }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <label style={{ display: "block", fontSize: "0.9rem", color: UI.textMuted, marginBottom: "6px" }}>
+                  Email
+                </label>
+                <input
+                  type="email"
+                  value={pdfForm.email}
+                  disabled={busy}
+                  onChange={(e) => setPdfForm((prev) => ({ ...prev, email: e.target.value }))}
+                  style={modalInputStyle}
+                  autoComplete="off"
+                />
+              </div>
+              <div style={{ flex: "0 0 auto" }}>
+                <label style={{ display: "block", fontSize: "0.9rem", color: UI.textMuted, marginBottom: "6px" }}>
+                  Date added
+                </label>
+                <input
+                  type="text"
+                  value={pdfForm.dateAdded}
+                  disabled={busy}
+                  placeholder="dd/mm/yyyy"
+                  onChange={(e) => setPdfForm((prev) => ({ ...prev, dateAdded: e.target.value }))}
+                  style={{
+                    ...modalInputStyle,
+                    width: "14ch",
+                    minWidth: "14ch",
+                  }}
+                  autoComplete="off"
+                />
+              </div>
+            </div>
+
+            <div style={{ marginBottom: "16px" }}>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: "0.95rem",
+                  marginBottom: "10px",
+                  fontWeight: 500,
+                  color: "var(--sgf-text-primary)",
+                }}
+              >
+                Paste address (optional)
+              </label>
+              <input
+                type="text"
+                value={pdfAddressPaste}
+                disabled={busy}
+                placeholder="e.g. 12 Ocean Ave, Bondi, QLD 2026"
+                onChange={handlePdfAddressPasteChange}
+                style={{
+                  ...modalInputStyle,
+                  border: "1px dashed #aaa",
+                  background: "#f6f6f7",
+                  marginBottom: "2px",
+                }}
+                autoComplete="off"
+              />
+              <small style={{ color: UI.textMuted }}>
+                You can paste an address to fill below, or just type in the boxes.
+              </small>
+            </div>
+
+            <div style={{ marginBottom: "16px" }}>
+              <label style={{ display: "block", fontSize: "0.9rem", color: UI.textMuted, marginBottom: "6px" }}>
+                Street
+              </label>
+              <input
+                type="text"
+                value={pdfForm.street}
+                disabled={busy}
+                onChange={(e) =>
+                  setPdfForm((prev) => ({
+                    ...prev,
+                    street: e.target.value.replace(/[/\\]/g, "_"),
+                  }))
+                }
+                style={modalInputStyle}
+                autoComplete="off"
+              />
+            </div>
+
+            <div style={{ marginBottom: "16px", display: "flex", gap: "12px" }}>
+              <div style={{ flex: 3 }}>
+                <label style={{ display: "block", fontSize: "0.9rem", color: UI.textMuted, marginBottom: "6px" }}>
+                  Suburb
+                </label>
+                <input
+                  type="text"
+                  value={pdfForm.suburb}
+                  disabled={busy}
+                  onChange={(e) =>
+                    setPdfForm((prev) => ({
+                      ...prev,
+                      suburb: cleanQuoteSuburb(e.target.value.replace(/[/\\]/g, "_")),
+                    }))
+                  }
+                  onBlur={(e) =>
+                    setPdfForm((prev) => ({
+                      ...prev,
+                      suburb: cleanQuoteSuburb(e.target.value),
+                    }))
+                  }
+                  style={modalInputStyle}
+                  autoComplete="off"
+                />
+              </div>
+              <div style={{ flex: 1, minWidth: "110px" }}>
+                <label style={{ display: "block", fontSize: "0.9rem", color: UI.textMuted, marginBottom: "6px" }}>
+                  State
+                </label>
+                <select
+                  value={STATE_OPTIONS.includes(String(pdfForm.state || "").toUpperCase())
+                    ? String(pdfForm.state).toUpperCase()
+                    : ""}
+                  disabled={busy}
+                  onChange={(e) => setPdfForm((prev) => ({ ...prev, state: e.target.value }))}
+                  style={{
+                    ...modalInputStyle,
+                    color: pdfForm.state ? MONUMENT : UI.textMuted,
+                    cursor: "pointer",
+                  }}
+                >
+                  <option value="">Select…</option>
+                  {STATE_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginTop: "24px" }}>
               <button
                 type="button"
-                onClick={closeNewQuotePasteModal}
+                onClick={closePdfQuoteForm}
                 disabled={busy}
                 style={{
                   background: UI.inputBg,
@@ -1097,10 +1328,29 @@ export default function NewPage() {
                   padding: "10px 20px",
                   fontSize: "1rem",
                   fontWeight: 500,
-                  cursor: "pointer",
+                  cursor: busy ? "default" : "pointer",
+                  opacity: busy ? 0.6 : 1,
                 }}
               >
                 Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleAddQuoteFromPdfForm}
+                disabled={busy}
+                style={{
+                  background: MONUMENT,
+                  color: PAGE_TEXT,
+                  border: "none",
+                  borderRadius: "10px",
+                  padding: "10px 20px",
+                  fontSize: "1rem",
+                  fontWeight: 500,
+                  cursor: busy ? "default" : "pointer",
+                  opacity: busy ? 0.6 : 1,
+                }}
+              >
+                {savingId === "new" ? "Adding…" : "Add"}
               </button>
             </div>
           </div>
@@ -1131,13 +1381,8 @@ export default function NewPage() {
                 color: MONUMENT,
               }}
             >
-              {editingQuoteId != null ? "Edit quote address" : "Quote address"}
+              Edit quote address
             </h2>
-            {rawPaste ? (
-              <p style={{ margin: "0 0 20px 0", fontSize: "0.85rem", color: UI.textMuted }}>
-                Pasted: {rawPaste}
-              </p>
-            ) : null}
 
             <div style={{ marginBottom: "16px" }}>
               <label style={{ display: "block", fontSize: "0.9rem", color: UI.textMuted, marginBottom: "6px" }}>
@@ -1249,7 +1494,7 @@ export default function NewPage() {
                     cursor: "pointer",
                   }}
                 >
-                  {savingId === "new" ? "Next…" : "Next"}
+                  Next
                 </button>
               </div>
             </div>
@@ -1268,14 +1513,8 @@ export default function NewPage() {
         onDelete={isAdmin && editingQuoteId != null ? () => handleDeleteQuote(editingQuoteId) : undefined}
         deleteDisabled={busy}
         deleteButtonStyle={quoteModalDeleteButtonStyle()}
-        nextLabel={
-          savingId === "new" || (editingQuoteId != null && savingId === editingQuoteId)
-            ? "Saving…"
-            : editingQuoteId != null
-              ? "Save"
-              : "Save quote"
-        }
+        nextLabel={editingQuoteId != null && savingId === editingQuoteId ? "Saving…" : "Save"}
       />
-    </div>
+    </>
   );
 }

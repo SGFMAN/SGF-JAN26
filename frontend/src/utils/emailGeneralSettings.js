@@ -369,6 +369,10 @@ export function isGeneralWdsApprovedConfigEmpty(parsedGeneral) {
   return isVicQldRootEmpty(parsedGeneral?.wdsApproved, isDrawingsWdsApprovedBranchEmpty);
 }
 
+export function isGeneralPostApprovedConfigEmpty(parsedGeneral) {
+  return isVicQldRootEmpty(parsedGeneral?.postApproved, isDrawingsWdsApprovedBranchEmpty);
+}
+
 function pickStreamDrawingField(d, region, vicKey, qldKey) {
   const trim = (v) => (v == null ? "" : String(v).trim());
   if (region === "qld") return trim(d[qldKey]) || trim(d[vicKey]);
@@ -446,6 +450,11 @@ export function getGeneralConceptApprovedBranch(settings, project) {
 export function getGeneralWdsApprovedBranch(settings, project) {
   const eg = parseEmailGeneralJson(settings?.email_general_json);
   return normalizeDrawingsWdsApprovedBranch(eg.wdsApproved?.[generalDrawingsStateKey(project)]);
+}
+
+export function getGeneralPostApprovedBranch(settings, project) {
+  const eg = parseEmailGeneralJson(settings?.email_general_json);
+  return normalizeDrawingsWdsApprovedBranch(eg.postApproved?.[generalDrawingsStateKey(project)]);
 }
 
 /**
@@ -555,6 +564,7 @@ export function parseEmailGeneralJson(raw) {
     salesNotes: { vic: emptyDrawingsFromToBranch(), qld: emptyDrawingsFromToBranch() },
     conceptApproved: { vic: emptyDrawingsFromToBranch(), qld: emptyDrawingsFromToBranch() },
     wdsApproved: { vic: emptyDrawingsWdsApprovedBranch(), qld: emptyDrawingsWdsApprovedBranch() },
+    postApproved: { vic: emptyDrawingsWdsApprovedBranch(), qld: emptyDrawingsWdsApprovedBranch() },
     siteVisits: { toEmail: "", fromEmail: "" },
     investorLead: { fromEmail: "", toEmail: "", templateId: "", templateName: "" },
   };
@@ -593,6 +603,8 @@ export function parseEmailGeneralJson(raw) {
       : {};
   const waRoot =
     o.wdsApproved && typeof o.wdsApproved === "object" && !Array.isArray(o.wdsApproved) ? o.wdsApproved : {};
+  const paRoot =
+    o.postApproved && typeof o.postApproved === "object" && !Array.isArray(o.postApproved) ? o.postApproved : {};
   const svRoot =
     o.siteVisits && typeof o.siteVisits === "object" && !Array.isArray(o.siteVisits) ? o.siteVisits : {};
   const ilRoot =
@@ -655,6 +667,10 @@ export function parseEmailGeneralJson(raw) {
     wdsApproved: {
       vic: normalizeDrawingsWdsApprovedBranch(waRoot.vic),
       qld: normalizeDrawingsWdsApprovedBranch(waRoot.qld),
+    },
+    postApproved: {
+      vic: normalizeDrawingsWdsApprovedBranch(paRoot.vic),
+      qld: normalizeDrawingsWdsApprovedBranch(paRoot.qld),
     },
     siteVisits: {
       toEmail: T(svRoot.toEmail),

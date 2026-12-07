@@ -1,5 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { getApiHeaders, getLoggedInUserId } from "../utils/auth";
+import {
+  displayLittleLadGiftBody,
+  isLittleLadGiftMessage,
+  openLittleLadGiftExperience,
+} from "../utils/littleLadGift";
 import { UI, MENU } from "../utils/uiThemeTokens";
 
 const API_URL = "";
@@ -155,7 +160,8 @@ export default function MessagesModal({ open, onClose, onInboxChange }) {
     setSelectedMessage(message);
     setView("read");
 
-    if (folder === "sent" || message.read_at) {
+    // Gift messages stay unread until the recipient opens the gift experience.
+    if (folder === "sent" || message.read_at || isLittleLadGiftMessage(message)) {
       return;
     }
 
@@ -536,8 +542,32 @@ export default function MessagesModal({ open, onClose, onInboxChange }) {
                     color: UI.textPrimary,
                   }}
                 >
-                  {selectedMessage.body}
+                  {isLittleLadGiftMessage(selectedMessage)
+                    ? displayLittleLadGiftBody(selectedMessage)
+                    : selectedMessage.body}
                 </div>
+                {listView !== "sent" && isLittleLadGiftMessage(selectedMessage) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const msg = selectedMessage;
+                      onClose?.();
+                      window.setTimeout(() => openLittleLadGiftExperience(msg), 0);
+                    }}
+                    style={{
+                      ...actionButtonStyle,
+                      marginTop: 18,
+                      width: "100%",
+                      background: "linear-gradient(160deg, #8a1a2a 0%, #5c1020 100%)",
+                      color: "#f7efe0",
+                      border: "1px solid rgba(212,160,23,0.65)",
+                      fontWeight: 700,
+                      letterSpacing: "0.06em",
+                    }}
+                  >
+                    SHOW ME
+                  </button>
+                )}
               </div>
 
               {deleteError && (
@@ -545,7 +575,7 @@ export default function MessagesModal({ open, onClose, onInboxChange }) {
               )}
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
-                {listView !== "sent" && (
+                {listView !== "sent" && !isLittleLadGiftMessage(selectedMessage) && (
                   <button
                     type="button"
                     onClick={handleReply}

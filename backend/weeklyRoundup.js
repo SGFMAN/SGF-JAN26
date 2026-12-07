@@ -219,10 +219,17 @@ async function ensureRoundupColumns(pool) {
       (regexp_match(
         COALESCE(project_log, ''),
         '(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}) - Status changed from Hotlist to Pre-Engagement Phase \\(Sold\\)'
+      ))[1]::timestamp AT TIME ZONE 'UTC',
+      (regexp_match(
+        COALESCE(project_log, ''),
+        '(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}) - Status changed from Hotlist to Sold'
       ))[1]::timestamp AT TIME ZONE 'UTC'
     )
     WHERE sold_at IS NULL
-      AND project_log ILIKE '%Pre-Engagement Phase (Sold)%'
+      AND (
+        project_log ILIKE '%Pre-Engagement Phase (Sold)%'
+        OR project_log ILIKE '%Status changed from Hotlist to Sold%'
+      )
   `);
   roundupSchemaReady = true;
 }

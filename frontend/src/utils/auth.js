@@ -357,7 +357,7 @@ function hydrateTabAuthFromServerUser(user) {
 }
 
 /** Path+search+hash from a React Router location (for post-login redirects). */
-export function locationToRedirectPath(loc, fallback = "/projects") {
+export function locationToRedirectPath(loc, fallback = "/menu") {
   if (!loc || typeof loc !== "object") return fallback;
   const path = `${loc.pathname || ""}${loc.search || ""}${loc.hash || ""}`;
   return path || fallback;

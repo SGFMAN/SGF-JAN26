@@ -1,14 +1,18 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { Link } from "react-router-dom";
-import useAppLogo from "../hooks/useAppLogo.js";
 import { useEmailSendOverlay } from "../components/EmailSendOverlay";
 import SalesTotalsDashboard from "../components/SalesTotalsDashboard";
 import SalesMonthLists from "../components/SalesMonthLists";
 import ProjectsOverviewColumns from "../components/ProjectsOverviewColumns";
+import PdfMonthlyBarChart from "../components/PdfMonthlyBarChart";
+import SalesWorkspaceLayout from "../components/SalesWorkspaceLayout";
 import { captureElementsToPdfBlob } from "../utils/captureElementPdf";
 import { filterProjectsForSalesMonth } from "../utils/salesMonths";
-import { buildSalesStreamColors } from "../utils/streamColors";
+import { buildSalesStreamColors, STREAM_GROUP_COLORS } from "../utils/streamColors";
 import { computeProjectsOverview } from "../utils/projectsOverviewCompute";
+import {
+  computeMonthlySalesBreakdown,
+  filterAnalyticsProjectsByPeriod,
+} from "../utils/salesAnalyticsCompute";
 import { FALLBACK_STREAMS, fetchStreams } from "../utils/streamsCatalog";
 import {
   computeSalesTotalsData,
@@ -26,17 +30,33 @@ import {
 import { isExcludedFromProjectLists } from "../utils/projectStatus";
 
 const SALES_TOTALS_EMAIL_FROM = "info@superiorgrannyflats.com.au";
+const SALES_VISIBLE_STATES_KEY = "sgf.salesTotals.visibleStates";
 
-import { UI, MENU } from "../utils/uiThemeTokens.js";
+import { UI } from "../utils/uiThemeTokens.js";
 const MONUMENT = UI.textPrimary;
 const SECTION_GREY = UI.panelBg;
-const LIGHT_MONUMENT = UI.pageBg;
 const WHITE = UI.cardBg;
 const PAGE_TEXT = UI.pageText;
 const API_URL = "";
 
+function readVisibleStates() {
+  const fallback = { VIC: true, QLD: true, NSW: true };
+  try {
+    const raw = localStorage.getItem(SALES_VISIBLE_STATES_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return fallback;
+    return {
+      VIC: parsed.VIC !== false,
+      QLD: parsed.QLD !== false,
+      NSW: parsed.NSW !== false,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
 export default function SalesTotals() {
-  const logo = useAppLogo();
   const [projects, setProjects] = useState([]);
   const [streamsCatalog, setStreamsCatalog] = useState(FALLBACK_STREAMS);
   const [loading, setLoading] = useState(true);
@@ -45,6 +65,7 @@ export default function SalesTotals() {
     return new Date().getFullYear().toString();
   });
   const [yearView, setYearView] = useState(SALES_YEAR_VIEW.CALENDAR);
+  const [visibleStates, setVisibleStates] = useState(readVisibleStates);
 
   // Modal shown when user clicks the VIC/QLD total rectangles.
   // "VIC" | "QLD" | null
@@ -59,6 +80,7 @@ export default function SalesTotals() {
   const [pdfIncludeTotals, setPdfIncludeTotals] = useState(true);
   const [pdfIncludeMonths, setPdfIncludeMonths] = useState(true);
   const [pdfIncludeOverview, setPdfIncludeOverview] = useState(true);
+  const [pdfIncludeBarGraph, setPdfIncludeBarGraph] = useState(true);
   const [pdfEmailModalOpen, setPdfEmailModalOpen] = useState(false);
   const [pdfGenerating, setPdfGenerating] = useState(false);
   const [pdfSending, setPdfSending] = useState(false);
@@ -212,6 +234,11 @@ export default function SalesTotals() {
     return state === "QLD" || state === "QUEENSLAND";
   }
 
+  function isNSWProject(project) {
+    const state = (project.state || "").trim().toUpperCase();
+    return state === "NSW" || state === "NEW SOUTH WALES";
+  }
+
   function getProjectCostDisplay(project) {
     if (!project?.project_cost) return "";
     const cost = parseInt(project.project_cost.toString().replace(/[^0-9]/g, "") || "0", 10);
@@ -245,12 +272,27 @@ export default function SalesTotals() {
       .map(({ project, isoStart }) => ({ project, isoStart }));
   }, [projects, todayISO]);
 
+  const nswJobs2026ToDate = React.useMemo(() => {
+    return projects
+      .map((project) => ({ project, isoStart: parseProjectStartDateISO(project.year) }))
+      .filter(({ project, isoStart }) => {
+        if (!isoStart) return false;
+        if (isoStart < RANGE_START_ISO || isoStart > todayISO) return false;
+        if (isHomeOfficeStudio(project)) return false;
+        return isNSWProject(project);
+      })
+      .sort((a, b) => b.isoStart.localeCompare(a.isoStart))
+      .map(({ project, isoStart }) => ({ project, isoStart }));
+  }, [projects, todayISO]);
+
   const stateJobsModalProjects =
     stateJobsModalState === "VIC"
       ? vicJobs2026ToDate
       : stateJobsModalState === "QLD"
         ? qldJobs2026ToDate
-        : [];
+        : stateJobsModalState === "NSW"
+          ? nswJobs2026ToDate
+          : [];
 
   function closePdfEmailModal() {
     setPdfEmailModalOpen(false);
@@ -270,6 +312,7 @@ export default function SalesTotals() {
     setPdfIncludeTotals(true);
     setPdfIncludeMonths(true);
     setPdfIncludeOverview(true);
+    setPdfIncludeBarGraph(true);
     setPdfOptionsModalOpen(true);
   }
 
@@ -279,7 +322,7 @@ export default function SalesTotals() {
   }
 
   async function handleConfirmPdfAndSend() {
-    if (!pdfIncludeTotals && !pdfIncludeMonths && !pdfIncludeOverview) {
+    if (!pdfIncludeTotals && !pdfIncludeMonths && !pdfIncludeOverview && !pdfIncludeBarGraph) {
       alert("Select at least one section to include in the PDF.");
       return;
     }
@@ -293,6 +336,25 @@ export default function SalesTotals() {
         pageType: "totals",
         title: "SALES TOTALS",
         data: computeSalesTotalsData(yearFilteredProjects, annualMeta, streamsCatalog),
+      });
+    }
+
+    if (pdfIncludeBarGraph) {
+      const analyticsProjects = filterAnalyticsProjectsByPeriod(
+        projects,
+        selectedYear,
+        yearView
+      );
+      pages.push({
+        key: "bar-graph",
+        pageType: "bar-graph",
+        title: "MONTHLY SALES",
+        monthlyData: computeMonthlySalesBreakdown(
+          analyticsProjects,
+          selectedYear,
+          yearView,
+          streamsCatalog
+        ),
       });
     }
 
@@ -437,347 +499,162 @@ export default function SalesTotals() {
   const yearViewToggleLabel =
     yearView === SALES_YEAR_VIEW.CALENDAR ? "Calendar Year" : "Financial Year";
 
+  function toggleVisibleState(stateKey) {
+    setVisibleStates((prev) => {
+      const next = {
+        ...prev,
+        [stateKey]: !prev[stateKey],
+      };
+      try {
+        localStorage.setItem(SALES_VISIBLE_STATES_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }
+
+  const stateToggleDefs = [
+    { key: "VIC", color: STREAM_GROUP_COLORS.vic.darker },
+    { key: "QLD", color: STREAM_GROUP_COLORS.qld.darker },
+    { key: "NSW", color: STREAM_GROUP_COLORS.nsw.darker },
+  ];
+
   return (
-    <div
-      className="page-container"
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: LIGHT_MONUMENT,
-        minHeight: "100vh",
-        width: "100vw",
-        overflowY: "auto",
-      }}
-    >
-      {/* Section 1: Heading */}
-      <div
-        style={{
-          margin: "32px auto 24px auto",
-          width: "calc(100vw - 64px)",
-          maxWidth: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          position: "relative",
-          padding: "0 32px",
-          boxSizing: "border-box",
-        }}
-      >
-        <Link to="/projects" style={{ position: "absolute", left: "40px", cursor: "pointer" }}>
-          <img
-            src={logo}
-            alt="SGF Logo"
-            style={{
-              width: "120px",
-              height: "auto",
-            }}
-          />
-        </Link>
-        <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", justifyContent: "center" }}>
-          <h1
-            style={{
-              margin: 0,
-              fontSize: "2.4rem",
-              fontWeight: 700,
-              color: PAGE_TEXT,
-              letterSpacing: "1px",
-            }}
-          >
-            Sales Totals
-          </h1>
-          <button
-            type="button"
-            onClick={handleYearViewToggle}
-            title="Toggle between calendar year (Jan–Dec) and financial year (Jul–Jun)"
-            style={{
-              padding: "8px 14px",
-              borderRadius: "8px",
-              border: "2px solid #fff",
-              fontSize: "0.9rem",
-              fontWeight: 600,
-              color: MONUMENT,
-              background: WHITE,
-              cursor: "pointer",
-              outline: "none",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {yearViewToggleLabel}
-          </button>
-          <select
-            value={selectedYear}
-            onChange={(e) => setSelectedYear(e.target.value)}
-            style={{
-              padding: "8px 12px",
-              borderRadius: "8px",
-              border: "none",
-              fontSize: "1rem",
-              fontWeight: 500,
-              color: MONUMENT,
-              background: WHITE,
-              cursor: "pointer",
-              outline: "none",
-            }}
-          >
-            {availablePeriods.map((year) => (
-              <option key={year} value={year}>
-                {yearView === SALES_YEAR_VIEW.FINANCIAL
-                  ? formatSalesTotalsPeriodLabel(year, SALES_YEAR_VIEW.FINANCIAL)
-                  : year}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Sections 2 & 3 */}
-      <div
-        className="sections-container"
-        style={{
-          display: "flex",
-          width: "calc(100vw - 64px)",
-          maxWidth: "100%",
-          margin: "50px auto 0 auto",
-          gap: "32px",
-        }}
-      >
-        {/* Section 2: Menu */}
-        <div
-          className="sidebar-menu"
-          style={{
-            background: SECTION_GREY,
-            borderRadius: "16px",
-            width: "200px",
-            minWidth: "200px",
-            height: "758px",
-            boxShadow: "0 4px 24px rgba(0,0,0,0.13)",
-            padding: "32px 12px",
-            boxSizing: "border-box",
-            flexShrink: 0,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "stretch",
-            gap: "18px",
-            color: MONUMENT,
-          }}
-        >
-          {/* Months - above Analytics */}
-          <div style={{ background: "#e8e8ea", borderRadius: "10px", padding: "4px", border: `1px solid ${UI.outline}` }}>
-            <Link
-              to="/sales"
-              style={{
-                background: "transparent",
-                color: UI.textSecondary,
-                border: "none",
-                borderRadius: "10px",
-                padding: "8px 8px",
-                fontSize: "0.95rem",
-                fontWeight: 500,
-                textAlign: "center",
-                textDecoration: "none",
-                letterSpacing: "0.5px",
-                cursor: "pointer",
-                transition: "background 0.18s, color 0.15s",
-                marginBottom: "0px",
-                lineHeight: "1.4",
-                display: "block",
-              }}
-            >
-              Months
-            </Link>
-          </div>
-
-          {/* Analytics - Light Blue */}
-          <div style={{ background: MENU.blue, borderRadius: "10px", padding: "4px", border: `1px solid ${UI.outline}` }}>
-            <Link
-              to="/sales-analytics"
-              style={{
-                background: "transparent",
-                color: UI.textSecondary,
-                border: "none",
-                borderRadius: "10px",
-                padding: "8px 8px",
-                fontSize: "0.95rem",
-                fontWeight: 500,
-                textAlign: "center",
-                textDecoration: "none",
-                letterSpacing: "0.5px",
-                cursor: "pointer",
-                transition: "background 0.18s, color 0.15s",
-                marginBottom: "0px",
-                lineHeight: "1.4",
-                display: "block",
-              }}
-            >
-              Analytics
-            </Link>
-          </div>
-
-          {/* PDF - Light Grey */}
-          <div style={{ background: "#e8e8ea", borderRadius: "10px", padding: "4px", border: `1px solid ${UI.outline}` }}>
+    <>
+      <SalesWorkspaceLayout
+        title="Sales Totals"
+        contentOverflow="visible"
+        onPdfSend={handleOpenPdfEmail}
+        pdfSendLabel={pdfGenerating ? "Generating PDF…" : "PDF & Send"}
+        pdfSendDisabled={pdfGenerating || loading}
+        headerExtra={
+          <>
             <button
               type="button"
-              onClick={handleOpenPdfEmail}
-              disabled={pdfGenerating || loading}
+              onClick={handleYearViewToggle}
+              title="Toggle between calendar year (Jan–Dec) and financial year (Jul–Jun)"
               style={{
-                width: "100%",
-                background: "transparent",
-                color: UI.textSecondary,
-                border: "none",
-                borderRadius: "10px",
-                padding: "8px 8px",
-                fontSize: "0.95rem",
-                fontWeight: 500,
-                textAlign: "center",
-                letterSpacing: "0.5px",
-                cursor: pdfGenerating || loading ? "wait" : "pointer",
-                transition: "background 0.18s, color 0.15s",
-                lineHeight: "1.4",
-                opacity: pdfGenerating || loading ? 0.7 : 1,
+                padding: "8px 14px",
+                borderRadius: "8px",
+                border: "2px solid #fff",
+                fontSize: "0.9rem",
+                fontWeight: 600,
+                color: MONUMENT,
+                background: WHITE,
+                cursor: "pointer",
+                outline: "none",
+                whiteSpace: "nowrap",
               }}
             >
-              {pdfGenerating ? "Generating PDF…" : "PDF & Send"}
+              {yearViewToggleLabel}
             </button>
-          </div>
-
-          {/* Sales Person Figures */}
-          <div style={{ background: "#e8e8ea", borderRadius: "10px", padding: "4px", border: `1px solid ${UI.outline}` }}>
-            <Link
-              to="/sales-person-figures"
+            <select
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(e.target.value)}
               style={{
-                background: "transparent",
-                color: UI.textSecondary,
+                padding: "8px 12px",
+                borderRadius: "8px",
                 border: "none",
-                borderRadius: "10px",
-                padding: "8px 8px",
-                fontSize: "0.95rem",
+                fontSize: "1rem",
                 fontWeight: 500,
-                textAlign: "center",
-                textDecoration: "none",
-                letterSpacing: "0.5px",
+                color: MONUMENT,
+                background: WHITE,
                 cursor: "pointer",
-                transition: "background 0.18s, color 0.15s",
-                lineHeight: "1.4",
-                display: "block",
+                outline: "none",
               }}
             >
-              Sales Person Figures
-            </Link>
-          </div>
-
-          {/* Projects Overview */}
-          <div style={{ background: "#e8e8ea", borderRadius: "10px", padding: "4px", border: `1px solid ${UI.outline}` }}>
-            <Link
-              to="/sales-projects-overview"
+              {availablePeriods.map((year) => (
+                <option key={year} value={year}>
+                  {yearView === SALES_YEAR_VIEW.FINANCIAL
+                    ? formatSalesTotalsPeriodLabel(year, SALES_YEAR_VIEW.FINANCIAL)
+                    : year}
+                </option>
+              ))}
+            </select>
+            <div
               style={{
-                background: "transparent",
-                color: UI.textSecondary,
-                border: "none",
-                borderRadius: "10px",
-                padding: "8px 8px",
-                fontSize: "0.95rem",
-                fontWeight: 500,
-                textAlign: "center",
-                textDecoration: "none",
-                letterSpacing: "0.5px",
-                cursor: "pointer",
-                transition: "background 0.18s, color 0.15s",
-                lineHeight: "1.4",
-                display: "block",
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                flexShrink: 0,
               }}
+              title="Show or hide states — visible columns pack right (totals still include all states)"
             >
-              Projects Overview
-            </Link>
-          </div>
-
-          {/* Breakdowns */}
-          <div style={{ background: "#e8e8ea", borderRadius: "10px", padding: "4px", border: `1px solid ${UI.outline}` }}>
-            <Link
-              to="/sales-breakdowns"
-              style={{
-                background: "transparent",
-                color: UI.textSecondary,
-                border: "none",
-                borderRadius: "10px",
-                padding: "8px 8px",
-                fontSize: "0.95rem",
-                fontWeight: 500,
-                textAlign: "center",
-                textDecoration: "none",
-                letterSpacing: "0.5px",
-                cursor: "pointer",
-                transition: "background 0.18s, color 0.15s",
-                lineHeight: "1.4",
-                display: "block",
-              }}
-            >
-              Breakdowns
-            </Link>
-          </div>
-          
-          <div style={{ flex: 1 }} />
-          
-          {/* Back to Main - Light Red */}
-          <div style={{ background: MENU.red, borderRadius: "10px", padding: "4px", border: `1px solid ${UI.outline}` }}>
-            <Link
-              to="/projects"
-              style={{
-                background: "transparent",
-                color: UI.textSecondary,
-                border: "none",
-                borderRadius: "10px",
-                padding: "8px 8px",
-                fontSize: "0.95rem",
-                fontWeight: 500,
-                textAlign: "center",
-                textDecoration: "none",
-                letterSpacing: "0.5px",
-                cursor: "pointer",
-                transition: "background 0.18s, color 0.15s",
-                marginBottom: "0px",
-                lineHeight: "1.4",
-                display: "block",
-              }}
-            >
-              ← Back to Main
-            </Link>
-          </div>
-        </div>
-
-        {/* Section 3: Content */}
-        <div
-          className="content-section"
-          style={{
-            background: SECTION_GREY,
-            borderRadius: "18px",
-            flex: 1,
-            minHeight: "758px",
-            height: "758px",
-            boxShadow: "0 4px 24px rgba(0,0,0,0.10)",
-            padding: "24px 32px",
-            boxSizing: "border-box",
-            overflow: "auto",
-            overflowX: "hidden",
-            color: MONUMENT,
-            display: "flex",
-            flexDirection: "column",
-            minWidth: 0,
-            justifyContent: "space-between",
-          }}
-        >
-          {loading && <p style={{ color: UI.textMuted }}>Loading projects...</p>}
-          {error && <p style={{ color: "#cc3333" }}>Error: {error}</p>}
-          {!loading && !error && (
-            <SalesTotalsDashboard
-              data={salesTotalsData}
-              selectedYear={selectedYear}
-              periodLabel={periodLabel}
-              streamColors={STREAM_COLORS}
-              onStateClick={openStateJobsModal}
-            />
-          )}
-        </div>
-      </div>
+              {stateToggleDefs.map(({ key, color }) => {
+                const on = visibleStates[key] !== false;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="switch"
+                    aria-checked={on}
+                    aria-label={`${key} column ${on ? "visible" : "hidden"}`}
+                    onClick={() => toggleVisibleState(key)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      padding: "6px 10px",
+                      borderRadius: "8px",
+                      border: "2px solid #fff",
+                      background: WHITE,
+                      color: MONUMENT,
+                      cursor: "pointer",
+                      outline: "none",
+                      whiteSpace: "nowrap",
+                      fontSize: "0.85rem",
+                      fontWeight: 700,
+                    }}
+                  >
+                    <span>{key}</span>
+                    <span
+                      aria-hidden
+                      style={{
+                        position: "relative",
+                        width: "34px",
+                        height: "18px",
+                        borderRadius: "999px",
+                        background: on ? color : "#c5c9ce",
+                        transition: "background 0.15s",
+                        flexShrink: 0,
+                      }}
+                    >
+                      <span
+                        style={{
+                          position: "absolute",
+                          top: "2px",
+                          left: on ? "18px" : "2px",
+                          width: "14px",
+                          height: "14px",
+                          borderRadius: "50%",
+                          background: WHITE,
+                          boxShadow: "0 1px 2px rgba(0,0,0,0.25)",
+                          transition: "left 0.15s",
+                        }}
+                      />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        }
+      >
+        {loading && <p style={{ color: UI.textMuted }}>Loading projects...</p>}
+        {error && <p style={{ color: "#cc3333" }}>Error: {error}</p>}
+        {!loading && !error && (
+          <SalesTotalsDashboard
+            data={salesTotalsData}
+            selectedYear={selectedYear}
+            periodLabel={periodLabel}
+            streamColors={STREAM_COLORS}
+            onStateClick={openStateJobsModal}
+            fillAvailable
+            visibleStates={visibleStates}
+          />
+        )}
+      </SalesWorkspaceLayout>
 
       {/* Hidden off-screen pages for PDF export (annual + each month YTD) */}
       {pdfExportPages && (
@@ -826,7 +703,24 @@ export default function SalesTotals() {
                     selectedYear={selectedYear}
                     periodLabel={periodLabel}
                     streamColors={STREAM_COLORS}
+                    visibleStates={visibleStates}
                   />
+                </>
+              ) : page.pageType === "bar-graph" ? (
+                <>
+                  <h2
+                    style={{
+                      margin: "0 0 16px 0",
+                      fontSize: "1.6rem",
+                      fontWeight: 700,
+                      color: MONUMENT,
+                      letterSpacing: "0.5px",
+                    }}
+                  >
+                    {page.title}
+                    <span style={{ fontWeight: 500, fontSize: "1.1rem", marginLeft: "12px" }}>{periodLabel}</span>
+                  </h2>
+                  <PdfMonthlyBarChart monthlyData={page.monthlyData} />
                 </>
               ) : page.pageType === "overview" ? (
                 <>
@@ -1012,6 +906,12 @@ export default function SalesTotals() {
                   label: "Sales Totals",
                   checked: pdfIncludeTotals,
                   onChange: setPdfIncludeTotals,
+                },
+                {
+                  id: "pdf-include-bar-graph",
+                  label: "Bar Graph",
+                  checked: pdfIncludeBarGraph,
+                  onChange: setPdfIncludeBarGraph,
                 },
                 {
                   id: "pdf-include-months",
@@ -1293,7 +1193,6 @@ export default function SalesTotals() {
           </div>
         </div>
       )}
-
-    </div>
+    </>
   );
 }

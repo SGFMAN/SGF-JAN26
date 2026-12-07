@@ -38,7 +38,7 @@ export default function Tools() {
           boxSizing: "border-box",
         }}
       >
-        <Link to="/projects" style={{ position: "absolute", left: "40px", cursor: "pointer" }}>
+        <Link to="/settings" style={{ position: "absolute", left: "40px", cursor: "pointer" }}>
           <img
             src={logo}
             alt="SGF Logo"

@@ -91,6 +91,13 @@ const {
   updateQuoteActive,
   updateQuoteContact,
 } = require("./quotes");
+const {
+  ensureEnquiriesTable,
+  listEnquiries,
+  createEnquiry,
+  deleteEnquiry,
+  updateEnquiryAddress,
+} = require("./enquiries");
 const { setWindowsOutlookClipboard } = require("./emailGeneratorClipboard");
 const { startQuoteReminderScheduler, previewQuoteReminder1, sendQuoteReminder1Manual } = require("./quoteReminders");
 const { parseManagerSettingsColumn } = require("./managerSettings");
@@ -1007,19 +1014,87 @@ const {
   isDraftspersonAssigned,
 } = require("./draftspersonConstants");
 
-const STATUS_PRE_ENGAGEMENT = "Pre-Engagement Phase";
+const STATUS_SOLD = "Sold";
+/** @deprecated Use STATUS_SOLD — legacy name kept for comment/search continuity during migrate. */
+const STATUS_PRE_ENGAGEMENT = STATUS_SOLD;
 const STATUS_DESIGN = "Design Phase";
 const STATUS_PERMIT = "Permit Phase";
 const STATUS_READY_TO_BUILD = "Ready to Build";
+const STATUS_HOTLIST = "Hotlist";
+const STATUS_ON_ICE = "On Ice";
+const STATUS_ENQUIRY = "Enquiry";
+const STATUS_QUOTE = "Quote";
 
 function isBuildingPermitIssuedValue(value) {
   const t = String(value == null ? "" : value).trim().toLowerCase();
   return t === "permit issued" || t === "complete" || t === "completed";
 }
 
+function isSoldProjectStatus(status) {
+  const s = normalizeProjectStatus(status).toLowerCase();
+  return s === "sold" || s === "pre-engagement phase";
+}
+
 function isStatusBeforeReadyToBuild(status) {
   const s = normalizeProjectStatus(status);
-  return s === STATUS_PRE_ENGAGEMENT || s === STATUS_DESIGN || s === STATUS_PERMIT;
+  return s === STATUS_SOLD || s === STATUS_DESIGN || s === STATUS_PERMIT || isSoldProjectStatus(s);
+}
+
+function isHotlistFamilyStatus(status) {
+  const s = normalizeProjectStatus(status);
+  return s === STATUS_HOTLIST || s === STATUS_ON_ICE;
+}
+
+/** Idempotent status cutover: Pre-Engagement Phase → Sold; iced Hotlist → On Ice. */
+async function migrateProjectStatusModel(db) {
+  if (!db) return;
+  try {
+    const sold = await db.query(
+      `UPDATE projects SET status = $1, updated_at = NOW()
+       WHERE status = 'Pre-Engagement Phase'`,
+      [STATUS_SOLD]
+    );
+    if (sold.rowCount) {
+      console.log(`Migrated ${sold.rowCount} project(s) Pre-Engagement Phase → Sold`);
+    }
+  } catch (e) {
+    console.log("Sold status migrate:", e.message);
+  }
+  try {
+    const iced = await db.query(
+      `UPDATE projects
+       SET status = $1, hotlist_on_ice = NULL, updated_at = NOW()
+       WHERE status = $2
+         AND (
+           lower(trim(COALESCE(hotlist_on_ice::text, ''))) IN ('true', 't', '1', 'yes')
+         )`,
+      [STATUS_ON_ICE, STATUS_HOTLIST]
+    );
+    if (iced.rowCount) {
+      console.log(`Migrated ${iced.rowCount} Hotlist On Ice flag(s) → status On Ice`);
+    }
+  } catch (e) {
+    console.log("On Ice status migrate:", e.message);
+  }
+  try {
+    await db.query(
+      `UPDATE projects SET hotlist_on_ice = NULL
+       WHERE hotlist_on_ice IS NOT NULL AND status <> $1`,
+      [STATUS_HOTLIST]
+    );
+  } catch (e) {
+    console.log("Clear leftover hotlist_on_ice:", e.message);
+  }
+  try {
+    await db.query(`ALTER TABLE projects ALTER COLUMN status SET DEFAULT $1`, [STATUS_SOLD]);
+  } catch (e) {
+    // Some PG versions need literal default
+    try {
+      await db.query(`ALTER TABLE projects ALTER COLUMN status SET DEFAULT 'Sold'`);
+    } catch (e2) {
+      console.log("Could not update projects.status default:", e2.message);
+    }
+  }
 }
 
 /** `{Stream}` → projects.stream (empty if unset). */
@@ -1531,6 +1606,14 @@ const DEFAULT_STREAMS_SEED = [
     aliases: [],
   },
   {
+    name: "SGF - NSW",
+    display_name: "SGF - Retail",
+    sort_order: 2,
+    is_sgf: true,
+    badge_acronym: "NSW",
+    aliases: [],
+  },
+  {
     name: "Dual Dwelling",
     display_name: "Dual Dwelling Investments",
     sort_order: 10,
@@ -1583,7 +1666,7 @@ const DEFAULT_STREAMS_SEED = [
 function streamEmailSettingsKeysForName(name, isSgf) {
   const n = String(name || "").trim();
   if (!n) return [];
-  if (isSgf || /\s-\s*(VIC|QLD)$/i.test(n)) return [n];
+  if (isSgf || /\s-\s*(VIC|QLD|NSW)$/i.test(n)) return [n];
   return [`${n} - VIC`, `${n} - QLD`];
 }
 
@@ -1726,6 +1809,8 @@ async function ensureSchema() {
     "contract_sgf_complete_date",
     "hotlist_on_ice",
   ]);
+  // Always idempotent — rename Pre-Engagement → Sold and iced Hotlist → On Ice.
+  await migrateProjectStatusModel(pool);
   if (await isSchemaUpToDate(pool)) {
     console.log(`Schema ${SCHEMA_VERSION} already applied — skipping migrations`);
     return;
@@ -1735,7 +1820,7 @@ async function ensureSchema() {
     CREATE TABLE IF NOT EXISTS projects (
       id SERIAL PRIMARY KEY,
       name TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'Pre-Engagement Phase',
+      status TEXT NOT NULL DEFAULT 'Sold',
       suburb TEXT,
       street TEXT,
       client_name TEXT,
@@ -1744,10 +1829,10 @@ async function ensureSchema() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
-  // New (non-hotlist) projects default to Pre-Engagement Phase; does not rewrite existing rows.
+  // New (non-hotlist) projects default to Sold; does not rewrite existing rows.
   try {
     await pool.query(
-      `ALTER TABLE projects ALTER COLUMN status SET DEFAULT 'Pre-Engagement Phase'`
+      `ALTER TABLE projects ALTER COLUMN status SET DEFAULT 'Sold'`
     );
   } catch (e) {
     console.log("Could not update projects.status default:", e.message);
@@ -2522,6 +2607,7 @@ async function ensureSchema() {
   await ensurePolytecColourTables(pool);
   await ensureMaterialsTable(pool);
   await ensureQuotesTable(pool);
+  await ensureEnquiriesTable(pool);
   await ensureBuildingPermitStatusWording(pool);
   await ensureContractStatusSgf(pool);
   await markSchemaUpToDate(pool);
@@ -2841,7 +2927,7 @@ app.post("/api/projects/bulk", async (req, res) => {
          RETURNING id, name`,
         [
           name.trim(),
-          (status || "Pre-Engagement Phase").trim(),
+          (status || STATUS_SOLD).trim(),
           suburb || null,
           street || null,
           (state || "QLD").trim(),
@@ -2969,7 +3055,7 @@ app.post("/api/projects", async (req, res) => {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, 'Not Done', 'Not Done', 'Not Done', 'Not Done', 'Not Done', 'Not Done', 'Not Done', 'Not Done', 'Not Done', 'Not Done', 'Not Done', $35, $36, $37) RETURNING *`,
       [
         name.trim(),
-        (status || "Pre-Engagement Phase").trim(),
+        (status || STATUS_SOLD).trim(),
         suburb ? suburb.trim() : null,
         street ? street.trim() : null,
         state ? state.trim() : null,
@@ -3314,7 +3400,7 @@ app.put("/api/projects/:id", async (req, res) => {
     const before = beforeRes.rows[0];
 
     /**
-     * Auto pipeline: assigning a draftsperson moves Pre-Engagement → Design.
+     * Auto pipeline: assigning a draftsperson moves Sold → Design.
      * Does not touch Cancelled / Complete / Construction / Hotlist / Permit / etc.
      */
     let statusToWrite = status;
@@ -3327,8 +3413,8 @@ app.put("/api/projects/:id", async (req, res) => {
             ? ""
             : normalizeProjectStatus(status);
         if (
-          currentStatus === STATUS_PRE_ENGAGEMENT &&
-          (!incomingStatus || incomingStatus === STATUS_PRE_ENGAGEMENT)
+          isSoldProjectStatus(currentStatus) &&
+          (!incomingStatus || isSoldProjectStatus(incomingStatus))
         ) {
           statusToWrite = STATUS_DESIGN;
         }
@@ -3336,7 +3422,7 @@ app.put("/api/projects/:id", async (req, res) => {
     }
     /**
      * Auto pipeline: Building Permit → Permit Issued moves
-     * Pre-Engagement / Design / Permit → Ready to Build.
+     * Sold / Design / Permit → Ready to Build.
      * Does not touch Construction / Cancelled / Complete / Hotlist.
      */
     if (building_permit_status !== undefined) {
@@ -7679,7 +7765,7 @@ app.put("/api/projects/:id/drawing-approval-dates", async (req, res) => {
     }
     /**
      * Auto pipeline: Approve Working Drawings (non-null date) moves
-     * Design / Pre-Engagement → Permit.
+     * Design / Sold → Permit.
      * Clearing the date does not change status. Never touches Cancelled / Complete / etc.
      */
     let statusBeforeWorking = null;
@@ -7687,10 +7773,10 @@ app.put("/api/projects/:id/drawing-approval-dates", async (req, res) => {
       const cur = await pool.query(`SELECT status, project_log FROM projects WHERE id = $1`, [id]);
       if (!cur.rows.length) return res.status(404).json({ error: "Project not found" });
       statusBeforeWorking = cur.rows[0];
-      const currentStatus = normalizeProjectStatus(cur.rows[0]?.status).toLowerCase();
+      const currentStatus = normalizeProjectStatus(cur.rows[0]?.status);
       if (
-        currentStatus === STATUS_DESIGN.toLowerCase() ||
-        currentStatus === STATUS_PRE_ENGAGEMENT.toLowerCase()
+        currentStatus.toLowerCase() === STATUS_DESIGN.toLowerCase() ||
+        isSoldProjectStatus(currentStatus)
       ) {
         params.push(STATUS_PERMIT);
         sets.push(`status = $${params.length}`);
@@ -14075,6 +14161,73 @@ app.delete("/api/projects/:id", async (req, res) => {
   }
 });
 
+// ========== ENQUIRIES ENDPOINTS (Enquiry page — projects with status "Enquiry") ==========
+app.get("/api/enquiries", async (req, res) => {
+  if (!pool) return res.status(500).json({ error: "DATABASE_URL not set" });
+  if (!requireStaffUserId(req, res)) return;
+  if (!(await isSalesRequest(req)) && !(await isAdminRequest(req))) {
+    return res.status(403).json({ error: "Sales or Admin access required" });
+  }
+  try {
+    res.json(await listEnquiries(pool));
+  } catch (e) {
+    res.status(500).json({ error: e.message || "Failed to load enquiries" });
+  }
+});
+
+app.post("/api/enquiries", async (req, res) => {
+  if (!pool) return res.status(500).json({ error: "DATABASE_URL not set" });
+  if (!requireStaffUserId(req, res)) return;
+  if (!(await isSalesRequest(req)) && !(await isAdminRequest(req))) {
+    return res.status(403).json({ error: "Sales or Admin access required" });
+  }
+  try {
+    const enquiry = await createEnquiry(pool, req.body || {});
+    res.status(201).json(enquiry);
+  } catch (e) {
+    console.error("[enquiries] create error:", e);
+    const status = e.status || 500;
+    res.status(status).json({ error: e.message || "Failed to create enquiry" });
+  }
+});
+
+app.delete("/api/enquiries/:id", async (req, res) => {
+  if (!pool) return res.status(500).json({ error: "DATABASE_URL not set" });
+  if (!requireStaffUserId(req, res)) return;
+  if (!(await isSalesRequest(req)) && !(await isAdminRequest(req))) {
+    return res.status(403).json({ error: "Sales or Admin access required" });
+  }
+  const id = Number(req.params.id);
+  if (!Number.isFinite(id)) return res.status(400).json({ error: "invalid id" });
+  try {
+    const result = await deleteEnquiry(pool, id);
+    if (result.notFound) return res.status(404).json({ error: "not found" });
+    res.json({ ok: true, deleted: result.deleted });
+  } catch (e) {
+    console.error("[enquiries] delete error:", e);
+    res.status(500).json({ error: e.message || "Failed to delete enquiry" });
+  }
+});
+
+app.put("/api/enquiries/:id/address", async (req, res) => {
+  if (!pool) return res.status(500).json({ error: "DATABASE_URL not set" });
+  if (!requireStaffUserId(req, res)) return;
+  if (!(await isSalesRequest(req)) && !(await isAdminRequest(req))) {
+    return res.status(403).json({ error: "Sales or Admin access required" });
+  }
+  const id = Number(req.params.id);
+  if (!Number.isFinite(id)) return res.status(400).json({ error: "invalid id" });
+  try {
+    const result = await updateEnquiryAddress(pool, id, req.body || {});
+    if (result.notFound) return res.status(404).json({ error: "not found" });
+    res.json(result.enquiry);
+  } catch (e) {
+    console.error("[enquiries] update address error:", e);
+    const status = e.status || 500;
+    res.status(status).json({ error: e.message || "Failed to update enquiry address" });
+  }
+});
+
 // ========== QUOTES ENDPOINTS (New page — projects with status "Quote") ==========
 app.get("/api/quotes", async (req, res) => {
   if (!pool) return res.status(500).json({ error: "DATABASE_URL not set" });
@@ -14284,14 +14437,17 @@ app.delete("/api/quote-callback-lists/:id", async (req, res) => {
 // v1.0: Hotlist API group — shared staff identity (session preferred) + Sales grant.
 // Hotlist items are stored as projects with status "Hotlist"
 
-// List hotlist items (projects with status "Hotlist")
+// List hotlist + on-ice items (On Ice is its own status)
 app.get("/api/hotlist", async (req, res) => {
   if (!pool) return res.status(500).json({ error: "DATABASE_URL not set" });
   if (!(await requireHotlistSalesAccess(req, res))) return;
   try {
     const r = await pool.query(
-      "SELECT id, name, status, suburb, street, state, stream, salesperson, client_name, email, phone, agreement_sent, hotlist_notes, hotlist_on_ice, updated_at FROM projects WHERE status = $1 ORDER BY updated_at DESC, id DESC",
-      ["Hotlist"]
+      `SELECT id, name, status, suburb, street, state, stream, salesperson, client_name, email, phone, agreement_sent, hotlist_notes, hotlist_on_ice, updated_at
+       FROM projects
+       WHERE status IN ($1, $2)
+       ORDER BY updated_at DESC, id DESC`,
+      [STATUS_HOTLIST, STATUS_ON_ICE]
     );
     res.json(r.rows);
   } catch (e) {
@@ -14299,7 +14455,7 @@ app.get("/api/hotlist", async (req, res) => {
   }
 });
 
-// Get single hotlist item
+// Get single hotlist / on-ice item
 app.get("/api/hotlist/:id", async (req, res) => {
   if (!pool) return res.status(500).json({ error: "DATABASE_URL not set" });
   if (!(await requireHotlistSalesAccess(req, res))) return;
@@ -14311,8 +14467,9 @@ app.get("/api/hotlist/:id", async (req, res) => {
 
   try {
     const r = await pool.query(
-      "SELECT id, name, status, suburb, street, state, stream, salesperson, client_name, email, phone, agreement_sent, hotlist_notes, hotlist_on_ice, updated_at FROM projects WHERE id = $1 AND status = $2",
-      [id, "Hotlist"]
+      `SELECT id, name, status, suburb, street, state, stream, salesperson, client_name, email, phone, agreement_sent, hotlist_notes, hotlist_on_ice, updated_at
+       FROM projects WHERE id = $1 AND status IN ($2, $3)`,
+      [id, STATUS_HOTLIST, STATUS_ON_ICE]
     );
     
     if (r.rows.length === 0) {
@@ -14426,7 +14583,8 @@ app.put("/api/hotlist/:id", async (req, res) => {
       `UPDATE projects 
        SET name = $1, street = $2, suburb = $3, state = $4, stream = $5, client_name = $6, email = $7, phone = $8, 
            client1_name = $6, client1_email = $7, client1_phone = $8, updated_at = NOW()
-       WHERE id = $9 AND status = $10 RETURNING id, name, status, suburb, street, state, stream, client_name, email, phone, hotlist_notes, updated_at`,
+       WHERE id = $9 AND status IN ($10, $11)
+       RETURNING id, name, status, suburb, street, state, stream, client_name, email, phone, hotlist_notes, updated_at`,
       [
         projectName,
         streetNorm,
@@ -14437,7 +14595,8 @@ app.put("/api/hotlist/:id", async (req, res) => {
         processValue(email),
         processValue(phone),
         id,
-        "Hotlist"
+        STATUS_HOTLIST,
+        STATUS_ON_ICE,
       ]
     );
 
@@ -14471,9 +14630,9 @@ app.patch("/api/hotlist/:id/notes", async (req, res) => {
     const r = await pool.query(
       `UPDATE projects
        SET hotlist_notes = $1, updated_at = NOW()
-       WHERE id = $2 AND status = $3
+       WHERE id = $2 AND status IN ($3, $4)
        RETURNING id, hotlist_notes, updated_at`,
-      [notesVal, id, "Hotlist"]
+      [notesVal, id, STATUS_HOTLIST, STATUS_ON_ICE]
     );
 
     if (r.rowCount === 0) {
@@ -14580,7 +14739,7 @@ app.post("/api/hotlist/:id/agreement-unsent", async (req, res) => {
   }
 });
 
-// Move hotlist item onto the On Ice list
+// Move hotlist item onto On Ice (dedicated status — not a Hotlist flag)
 app.post("/api/hotlist/:id/ice", async (req, res) => {
   if (!pool) return res.status(500).json({ error: "DATABASE_URL not set" });
   if (!(await requireHotlistSalesAccess(req, res))) return;
@@ -14593,10 +14752,10 @@ app.post("/api/hotlist/:id/ice", async (req, res) => {
   try {
     const r = await pool.query(
       `UPDATE projects
-       SET hotlist_on_ice = 'true', updated_at = NOW()
-       WHERE id = $1 AND status = $2
+       SET status = $1, hotlist_on_ice = NULL, updated_at = NOW()
+       WHERE id = $2 AND status = $3
        RETURNING id, name, status, suburb, street, state, stream, salesperson, client_name, email, phone, agreement_sent, hotlist_notes, hotlist_on_ice, updated_at`,
-      [id, "Hotlist"]
+      [STATUS_ON_ICE, id, STATUS_HOTLIST]
     );
 
     if (r.rowCount === 0) {
@@ -14609,7 +14768,7 @@ app.post("/api/hotlist/:id/ice", async (req, res) => {
   }
 });
 
-// Return On Ice item to the active Hot List (same stream)
+// Return On Ice item to the active Hot List (status Hotlist)
 app.post("/api/hotlist/:id/defrost", async (req, res) => {
   if (!pool) return res.status(500).json({ error: "DATABASE_URL not set" });
   if (!(await requireHotlistSalesAccess(req, res))) return;
@@ -14622,10 +14781,10 @@ app.post("/api/hotlist/:id/defrost", async (req, res) => {
   try {
     const r = await pool.query(
       `UPDATE projects
-       SET hotlist_on_ice = NULL, updated_at = NOW()
-       WHERE id = $1 AND status = $2
+       SET status = $1, hotlist_on_ice = NULL, updated_at = NOW()
+       WHERE id = $2 AND status = $3
        RETURNING id, name, status, suburb, street, state, stream, salesperson, client_name, email, phone, agreement_sent, hotlist_notes, hotlist_on_ice, updated_at`,
-      [id, "Hotlist"]
+      [STATUS_HOTLIST, id, STATUS_ON_ICE]
     );
 
     if (r.rowCount === 0) {
@@ -14649,8 +14808,9 @@ app.delete("/api/hotlist/:id", async (req, res) => {
 
   try {
     const r = await pool.query(
-      "DELETE FROM projects WHERE id = $1 AND status = $2 RETURNING id, name, status, suburb, street, state, client_name, email, phone, updated_at",
-      [id, "Hotlist"]
+      `DELETE FROM projects WHERE id = $1 AND status IN ($2, $3)
+       RETURNING id, name, status, suburb, street, state, client_name, email, phone, updated_at`,
+      [id, STATUS_HOTLIST, STATUS_ON_ICE]
     );
     if (r.rowCount === 0) {
       return res.status(404).json({ error: "not found" });
@@ -14800,7 +14960,7 @@ app.post("/api/substatuses", async (req, res) => {
   }
 });
 
-// Upgrade hotlist item to project (Sold) - changes status from "Hotlist" to "Pre-Engagement Phase"
+// Upgrade hotlist item to project — Hotlist → Sold (On Ice must be defrosted first via UI)
 app.post("/api/hotlist/:id/sold", async (req, res) => {
   if (!pool) return res.status(500).json({ error: "DATABASE_URL not set" });
   if (!(await requireHotlistSalesAccess(req, res))) return;
@@ -14811,10 +14971,10 @@ app.post("/api/hotlist/:id/sold", async (req, res) => {
   }
 
   try {
-    // Get project with Hotlist status
+    // Get project with Hotlist status only (not On Ice)
     const projectResult = await pool.query(
       "SELECT * FROM projects WHERE id = $1 AND status = $2",
-      [id, "Hotlist"]
+      [id, STATUS_HOTLIST]
     );
     
     if (projectResult.rows.length === 0) {
@@ -14828,15 +14988,15 @@ app.post("/api/hotlist/:id/sold", async (req, res) => {
     const dateTimeStr = now.toISOString().replace('T', ' ').substring(0, 19);
     const soldDate = melbourneCalendarDate(now);
     const logEntry = project.project_log 
-      ? `${project.project_log}\n${dateTimeStr} - Status changed from Hotlist to Pre-Engagement Phase (Sold)`
-      : `${dateTimeStr} - Status changed from Hotlist to Pre-Engagement Phase (Sold)`;
+      ? `${project.project_log}\n${dateTimeStr} - Status changed from Hotlist to Sold`
+      : `${dateTimeStr} - Status changed from Hotlist to Sold`;
 
-    // Update status to "Pre-Engagement Phase", set start date (year) to Sold date, update log
+    // Update status to Sold, set start date (year) to Sold date, update log
     const updateResult = await pool.query(
       `UPDATE projects 
-       SET status = $1, project_log = $2, year = $4, sold_at = NOW(), updated_at = NOW()
+       SET status = $1, project_log = $2, year = $4, sold_at = NOW(), hotlist_on_ice = NULL, updated_at = NOW()
        WHERE id = $3 RETURNING *`,
-      ["Pre-Engagement Phase", logEntry, id, soldDate]
+      [STATUS_SOLD, logEntry, id, soldDate]
     );
 
     const updatedProject = updateResult.rows[0];

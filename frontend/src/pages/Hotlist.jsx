@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import NewProject from "./NewProject_1_Address";
 import NewProject2 from "./NewProject_2_ClientDetails";
 import NewProject_3_ProjectCost from "./NewProject_3_ProjectCost";
@@ -9,7 +9,7 @@ import NewProject_InvestorClient from "./NewProject_InvestorClient";
 import NewProject_6_EmailInternal from "./NewProject_6_EmailInternal";
 import NewProject_7_EmailClient from "./NewProject_7_EmailClient";
 import { useEmailSendOverlay } from "../components/EmailSendOverlay";
-import MainSidebarMenu from "../components/MainSidebarMenu";
+import SalesPageLayout from "../components/SalesPageLayout";
 import ModalBackdrop from "../components/ModalBackdrop";
 import { getApiHeaders } from "../utils/auth";
 import { projectPath } from "../utils/projectUrl";
@@ -22,7 +22,6 @@ import {
   resolveHotlistSoldToEmail,
 } from "../utils/emailGeneralSettings";
 import { getHotlistAgreementRowBackground, getHotlistStreamAccent, getStreamGroupColors } from "../utils/streamColors";
-import useAppLogo from "../hooks/useAppLogo.js";
 import { FALLBACK_STREAMS, fetchStreams, projectStreamOptions } from "../utils/streamsCatalog";
 import { filterSalesTeamUsers } from "../utils/salesPersonFiguresCompute";
 
@@ -113,7 +112,6 @@ async function resolveAccessTokenFromProjectList(projectId) {
 }
 
 export default function Hotlist() {
-  const logo = useAppLogo();
   const { runWithEmailOverlay } = useEmailSendOverlay();
   const location = useLocation();
   const navigate = useNavigate();
@@ -1002,6 +1000,9 @@ export default function Hotlist() {
   };
 
   function isOnIce(item) {
+    const status = String(item?.status || "").trim().toLowerCase();
+    if (status === "on ice") return true;
+    // Legacy flag support until migration has run
     return item?.hotlist_on_ice === "true" || item?.hotlist_on_ice === true;
   }
 
@@ -1710,304 +1711,93 @@ export default function Hotlist() {
   };
   const newAddressUsesSavedStyle = Boolean(buildSavedButtonStyle(NEW_ADDRESS_BUTTON_ID, true));
 
+  const newAddressButton = (
+    <button
+      onClick={handleNewItemClick}
+      style={newAddressButtonStyle}
+      onMouseEnter={
+        newAddressUsesSavedStyle
+          ? undefined
+          : (e) => {
+              e.currentTarget.style.background = streamColorHover(STREAM.streamGreen);
+            }
+      }
+      onMouseLeave={
+        newAddressUsesSavedStyle
+          ? undefined
+          : (e) => {
+              e.currentTarget.style.background = STREAM.streamGreen;
+            }
+      }
+    >
+      + New Address
+    </button>
+  );
+
   return (
     <>
-      <style>
-        {`
-          @keyframes flame-flicker {
-            0% {
-              transform: scale(0.8) rotate(0deg) scaleX(1);
-            }
-            11.11% {
-              transform: scale(1.0) rotate(-8deg) scaleX(-1);
-            }
-            22.22% {
-              transform: scale(1.2) rotate(8deg) scaleX(1);
-            }
-            33.33% {
-              transform: scale(0.85) rotate(-6deg) scaleX(-1);
-            }
-            44.44% {
-              transform: scale(1.05) rotate(0deg) scaleX(1);
-            }
-            55.55% {
-              transform: scale(1.15) rotate(6deg) scaleX(-1);
-            }
-            66.66% {
-              transform: scale(0.9) rotate(-4deg) scaleX(1);
-            }
-            77.77% {
-              transform: scale(1.1) rotate(4deg) scaleX(-1);
-            }
-            88.88% {
-              transform: scale(0.95) rotate(-2deg) scaleX(1);
-            }
-            100% {
-              transform: scale(1.0) rotate(2deg) scaleX(-1);
-            }
-          }
-          @keyframes flame-background {
-            0% {
-              transform: translate(calc(-50% + 24px), calc(-50% + 18px)) scale(1.3) rotate(0deg) scaleX(1);
-            }
-            25% {
-              transform: translate(calc(-50% + 24px), calc(-50% + 18px)) scale(1.3) rotate(0deg) scaleX(1);
-            }
-            25.01% {
-              transform: translate(calc(-50% + 24px), calc(-50% + 18px)) scale(1.3) rotate(0deg) scaleX(-1);
-            }
-            50% {
-              transform: translate(calc(-50% + 24px), calc(-50% + 18px)) scale(1.3) rotate(0deg) scaleX(-1);
-            }
-            50.01% {
-              transform: translate(calc(-50% + 24px), calc(-50% + 18px)) scale(1.3) rotate(0deg) scaleX(1);
-            }
-            75% {
-              transform: translate(calc(-50% + 24px), calc(-50% + 18px)) scale(1.3) rotate(0deg) scaleX(1);
-            }
-            75.01% {
-              transform: translate(calc(-50% + 24px), calc(-50% + 18px)) scale(1.3) rotate(0deg) scaleX(-1);
-            }
-            100% {
-              transform: translate(calc(-50% + 24px), calc(-50% + 18px)) scale(1.3) rotate(0deg) scaleX(-1);
-            }
-          }
-        `}
-      </style>
-      <div
-        className="page-container project-list-page"
-        style={{
-          position: "fixed",
-          inset: 0,
-          background: LIGHT_MONUMENT,
-          minHeight: "100vh",
-          width: "100vw",
-        }}
-      >
-      {/* Section 1: Heading */}
-      <div
-        style={{
-          margin: "32px auto 14px auto",
-          width: "calc(100vw - 64px)",
-          maxWidth: "100%",
-          display: "flex",
-          alignItems: "center",
-          padding: "0 32px",
-          boxSizing: "border-box",
-          justifyContent: "center",
-          position: "relative",
-        }}
-      >
-        <Link to="/projects" style={{ position: "absolute", left: "40px", cursor: "pointer" }}>
-          <img
-            src={logo}
-            alt="SGF Logo"
+      <SalesPageLayout title="Hot List" titleMode="flames" headerRight={newAddressButton}>
+        {loading ? (
+          <div style={{ color: MONUMENT, fontSize: "1rem" }}>Loading...</div>
+        ) : error ? (
+          <div style={{ color: "#cc3333", fontSize: "1rem" }}>Error: {error}</div>
+        ) : hotlistItems.length === 0 ? (
+          <div style={{ color: MONUMENT, fontSize: "1rem" }}>No hotlist items yet. Click "+ New Address" to add one.</div>
+        ) : (
+          <div
+            className="hotlist-flyout-stack"
             style={{
-              width: "120px",
-              height: "auto",
-            }}
-          />
-        </Link>
-        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          <span style={{ position: "relative", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-            <span
-              style={{
-                fontSize: "2.2rem",
-                display: "inline-block",
-                animation: "flame-background 1.2s ease-in-out infinite",
-                position: "absolute",
-                zIndex: 0,
-              }}
-            >
-              🔥
-            </span>
-            <span
-              style={{
-                fontSize: "1.8rem",
-                display: "inline-block",
-                animation: "flame-flicker 2.4s ease-in-out infinite",
-                position: "relative",
-                zIndex: 1,
-              }}
-            >
-              🔥
-            </span>
-          </span>
-          <h1
-            style={{
-              margin: 0,
-              fontSize: "2.4rem",
-              fontWeight: 700,
-              color: PAGE_TEXT,
-              letterSpacing: "1px",
+              flex: 1,
+              minHeight: 0,
+              overflow: "hidden",
+              display: "flex",
+              flexDirection: "column",
+              gap: "16px",
+              paddingTop: `${HOTLIST_FLYOUT_TOP_OFFSET_PX}px`,
+              boxSizing: "border-box",
             }}
           >
-            Hot List
-          </h1>
-          <span style={{ position: "relative", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-            <span
-              style={{
-                fontSize: "2.2rem",
-                display: "inline-block",
-                animation: "flame-background 1.2s ease-in-out infinite",
-                animationDelay: "0.6s",
-                position: "absolute",
-                zIndex: 0,
-              }}
-            >
-              🔥
-            </span>
-            <span
-              style={{
-                fontSize: "1.8rem",
-                display: "inline-block",
-                animation: "flame-flicker 2.4s ease-in-out infinite",
-                animationDelay: "1.2s",
-                position: "relative",
-                zIndex: 1,
-              }}
-            >
-              🔥
-            </span>
-          </span>
-        </div>
-        <button
-          onClick={handleNewItemClick}
-          style={newAddressButtonStyle}
-          onMouseEnter={
-            newAddressUsesSavedStyle
-              ? undefined
-              : (e) => {
-                  e.currentTarget.style.background = streamColorHover(STREAM.streamGreen);
-                }
-          }
-          onMouseLeave={
-            newAddressUsesSavedStyle
-              ? undefined
-              : (e) => {
-                  e.currentTarget.style.background = STREAM.streamGreen;
-                }
-          }
-        >
-          + New Address
-        </button>
-      </div>
-
-      {/* Sections 2 & 3 */}
-      <div
-        className="sections-container"
-        style={{
-          display: "flex",
-          width: "calc(100vw - 64px)",
-          maxWidth: "100%",
-          marginLeft: "auto",
-          marginRight: "auto",
-          gap: "32px",
-        }}
-      >
-        {/* Section 2: Menu */}
-        <div
-          className="sidebar-menu"
-          style={{
-            background: SECTION_GREY,
-            borderRadius: "16px",
-            width: "200px",
-            minWidth: "200px",
-            boxShadow: "0 4px 24px rgba(0,0,0,0.13)",
-            padding: "32px 12px",
-            boxSizing: "border-box",
-            flexShrink: 0,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "stretch",
-            gap: "18px",
-            color: MONUMENT,
-          }}
-        >
-          {/* Menu Buttons */}
-          <MainSidebarMenu activePath={location.pathname} />
-          <div style={{ flex: 1 }} />
-        </div>
-
-        {/* Section 3: Project List */}
-        <div
-          className="content-section"
-          style={{
-            background: SECTION_GREY,
-            borderRadius: "18px",
-            flex: 1,
-            minWidth: 0,
-            minHeight: 0,
-            boxShadow: "0 4px 24px rgba(0,0,0,0.10)",
-            padding: "24px 32px",
-            boxSizing: "border-box",
-            color: MONUMENT,
-            display: "flex",
-            flexDirection: "column",
-          }}
-        >
-          {loading ? (
-            <div style={{ color: MONUMENT, fontSize: "1rem" }}>Loading...</div>
-          ) : error ? (
-            <div style={{ color: "#cc3333", fontSize: "1rem" }}>Error: {error}</div>
-          ) : hotlistItems.length === 0 ? (
-            <div style={{ color: MONUMENT, fontSize: "1rem" }}>No hotlist items yet. Click "+ New Address" to add one.</div>
-          ) : (
-            <div
-              className="hotlist-flyout-stack"
-              style={{
-                flex: 1,
-                minHeight: 0,
-                overflow: "hidden",
-                display: "flex",
-                flexDirection: "column",
-                gap: "16px",
-                paddingTop: `${HOTLIST_FLYOUT_TOP_OFFSET_PX}px`,
-                boxSizing: "border-box",
-              }}
-            >
-              {renderHotlistFlyoutSection(
-                "vic",
-                sgfVicItems.length,
-                sgfVicItems.length === 0 ? (
-                  <div style={{ color: MONUMENT, fontSize: "0.9rem", fontStyle: "italic" }}>No items</div>
-                ) : (
-                  sgfVicItems.map((item) => renderHotlistRow(item, "vic"))
-                )
-              )}
-              {renderHotlistFlyoutSection(
-                "qld",
-                sgfQldItems.length,
-                sgfQldItems.length === 0 ? (
-                  <div style={{ color: MONUMENT, fontSize: "0.9rem", fontStyle: "italic" }}>No items</div>
-                ) : (
-                  sgfQldItems.map((item) => renderHotlistRow(item, "qld"))
-                )
-              )}
-              {renderHotlistFlyoutSection(
-                "green",
-                unassignedItems.length + greenStreamItems.length,
-                unassignedItems.length === 0 && greenStreamItems.length === 0 ? (
-                  <div style={{ color: MONUMENT, fontSize: "0.9rem", fontStyle: "italic" }}>No items</div>
-                ) : (
-                  <>
-                    {unassignedItems.map((item) => renderHotlistRow(item, "neutral"))}
-                    {greenStreamItems.map((item) => renderHotlistRow(item, "green"))}
-                  </>
-                )
-              )}
-              {renderOnIceSection(
-                onIceItems.length,
-                onIceItems.length === 0 ? (
-                  <div style={{ color: MONUMENT, fontSize: "0.9rem", fontStyle: "italic" }}>No items</div>
-                ) : (
-                  onIceItems.map((item) => renderHotlistRow(item, "neutral", { onIce: true }))
-                )
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+            {renderHotlistFlyoutSection(
+              "vic",
+              sgfVicItems.length,
+              sgfVicItems.length === 0 ? (
+                <div style={{ color: MONUMENT, fontSize: "0.9rem", fontStyle: "italic" }}>No items</div>
+              ) : (
+                sgfVicItems.map((item) => renderHotlistRow(item, "vic"))
+              )
+            )}
+            {renderHotlistFlyoutSection(
+              "qld",
+              sgfQldItems.length,
+              sgfQldItems.length === 0 ? (
+                <div style={{ color: MONUMENT, fontSize: "0.9rem", fontStyle: "italic" }}>No items</div>
+              ) : (
+                sgfQldItems.map((item) => renderHotlistRow(item, "qld"))
+              )
+            )}
+            {renderHotlistFlyoutSection(
+              "green",
+              unassignedItems.length + greenStreamItems.length,
+              unassignedItems.length === 0 && greenStreamItems.length === 0 ? (
+                <div style={{ color: MONUMENT, fontSize: "0.9rem", fontStyle: "italic" }}>No items</div>
+              ) : (
+                <>
+                  {unassignedItems.map((item) => renderHotlistRow(item, "neutral"))}
+                  {greenStreamItems.map((item) => renderHotlistRow(item, "green"))}
+                </>
+              )
+            )}
+            {renderOnIceSection(
+              onIceItems.length,
+              onIceItems.length === 0 ? (
+                <div style={{ color: MONUMENT, fontSize: "0.9rem", fontStyle: "italic" }}>No items</div>
+              ) : (
+                onIceItems.map((item) => renderHotlistRow(item, "neutral", { onIce: true }))
+              )
+            )}
+          </div>
+        )}
+      </SalesPageLayout>
 
       {/* Modals */}
       {notesModalItem ? (
@@ -2412,7 +2202,6 @@ export default function Hotlist() {
           </div>
         </ModalBackdrop>
       )}
-      </div>
     </>
   );
 }

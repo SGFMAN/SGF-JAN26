@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import useAppLogo from "../hooks/useAppLogo.js";
+import SalesWorkspaceLayout from "../components/SalesWorkspaceLayout";
 import ProjectsOverviewColumns, {
   ProjectsOverviewListStatePage,
 } from "../components/ProjectsOverviewColumns";
@@ -19,11 +18,10 @@ import {
   saveProjectsOverviewPdfFile,
   sanitizeExcelFileName,
 } from "../utils/projectsOverviewExcelExport";
-import { UI, MENU, STREAM } from "../utils/uiThemeTokens.js";
+import { UI, STREAM } from "../utils/uiThemeTokens.js";
 
 const MONUMENT = UI.textPrimary;
 const SECTION_GREY = UI.panelBg;
-const LIGHT_MONUMENT = UI.pageBg;
 const WHITE = UI.cardBg;
 const PAGE_TEXT = UI.pageText;
 const API_URL = "";
@@ -41,7 +39,6 @@ function stateAccent(stateKey) {
 }
 
 export default function SalesProjectsOverview() {
-  const logo = useAppLogo();
   const pdfPageRefs = useRef([]);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -168,162 +165,66 @@ export default function SalesProjectsOverview() {
     display: "block",
   };
 
-  return (
-    <div
-      className="page-container"
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: LIGHT_MONUMENT,
-        minHeight: "100vh",
-        width: "100vw",
-        overflowY: "auto",
-      }}
-    >
-      <div
-        style={{
-          margin: "32px auto 24px auto",
-          width: "calc(100vw - 64px)",
-          maxWidth: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          position: "relative",
-          padding: "0 32px",
-          boxSizing: "border-box",
-        }}
-      >
-        <Link to="/projects" style={{ position: "absolute", left: "40px", cursor: "pointer" }}>
-          <img src={logo} alt="SGF Logo" style={{ width: "120px", height: "auto" }} />
-        </Link>
-        <h1
-          style={{
-            margin: 0,
-            fontSize: "2.4rem",
-            fontWeight: 700,
-            color: PAGE_TEXT,
-            letterSpacing: "1px",
-          }}
-        >
-          Projects Overview
-        </h1>
-      </div>
+  const toolbarBtnStyle = {
+    ...menuButtonStyle,
+    width: "auto",
+    display: "inline-block",
+    padding: "8px 14px",
+    borderRadius: "8px",
+    border: `1px solid ${UI.outline}`,
+    background: WHITE,
+  };
 
-      <div
-        className="sections-container"
-        style={{
-          display: "flex",
-          width: "calc(100vw - 64px)",
-          maxWidth: "100%",
-          margin: "50px auto 0 auto",
-          gap: "32px",
-        }}
-      >
-        <div
-          className="sidebar-menu"
-          style={{
-            background: SECTION_GREY,
-            borderRadius: "16px",
-            width: "200px",
-            minWidth: "200px",
-            height: "758px",
-            boxShadow: "0 4px 24px rgba(0,0,0,0.13)",
-            padding: "32px 12px",
-            boxSizing: "border-box",
-            flexShrink: 0,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "stretch",
-            gap: "18px",
-            color: MONUMENT,
-          }}
-        >
-          <div style={{ background: "#e8e8ea", borderRadius: "10px", padding: "4px", border: `1px solid ${UI.outline}` }}>
+  return (
+    <>
+      <SalesWorkspaceLayout
+        title="Projects Overview"
+        toolbar={
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
             <button
               type="button"
               onClick={() => setViewMode((prev) => (prev === "summary" ? "list" : "summary"))}
               aria-pressed={isListView}
               title={isListView ? "Switch to stage totals" : "Switch to project list"}
-              style={menuButtonStyle}
+              style={toolbarBtnStyle}
             >
               {isListView ? "Summary" : "Project list"}
             </button>
+            {isListView ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => openExportModal("excel")}
+                  disabled={loading || Boolean(error)}
+                  style={{
+                    ...toolbarBtnStyle,
+                    cursor: loading || error ? "not-allowed" : "pointer",
+                    opacity: loading || error ? 0.65 : 1,
+                  }}
+                >
+                  Export as Excel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openExportModal("pdf")}
+                  disabled={loading || Boolean(error)}
+                  style={{
+                    ...toolbarBtnStyle,
+                    cursor: loading || error ? "not-allowed" : "pointer",
+                    opacity: loading || error ? 0.65 : 1,
+                  }}
+                >
+                  Save as PDF
+                </button>
+              </>
+            ) : null}
           </div>
-
-          {isListView ? (
-            <div style={{ background: "#e8e8ea", borderRadius: "10px", padding: "4px", border: `1px solid ${UI.outline}` }}>
-              <button
-                type="button"
-                onClick={() => openExportModal("excel")}
-                disabled={loading || Boolean(error)}
-                style={{
-                  ...menuButtonStyle,
-                  cursor: loading || error ? "not-allowed" : "pointer",
-                  opacity: loading || error ? 0.65 : 1,
-                }}
-              >
-                Export as Excel
-              </button>
-              <button
-                type="button"
-                onClick={() => openExportModal("pdf")}
-                disabled={loading || Boolean(error)}
-                style={{
-                  ...menuButtonStyle,
-                  cursor: loading || error ? "not-allowed" : "pointer",
-                  opacity: loading || error ? 0.65 : 1,
-                }}
-              >
-                Save as PDF
-              </button>
-            </div>
-          ) : null}
-
-          <div style={{ flex: 1 }} />
-          <div
-            style={{
-              background: MENU.red,
-              borderRadius: "10px",
-              padding: "4px",
-              border: `1px solid ${UI.outline}`,
-            }}
-          >
-            <Link
-              to="/sales-totals"
-              style={{
-                ...menuButtonStyle,
-                textDecoration: "none",
-              }}
-            >
-              ← Back to Totals
-            </Link>
-          </div>
-        </div>
-
-        <div
-          className="content-section"
-          style={{
-            background: SECTION_GREY,
-            borderRadius: "18px",
-            flex: 1,
-            minHeight: "758px",
-            height: "758px",
-            boxShadow: "0 4px 24px rgba(0,0,0,0.10)",
-            padding: "24px 32px",
-            boxSizing: "border-box",
-            overflow: "auto",
-            overflowX: "hidden",
-            color: MONUMENT,
-            minWidth: 0,
-          }}
-        >
-          {loading && <p style={{ color: UI.textMuted }}>Loading…</p>}
-          {error && <p style={{ color: "#cc3333" }}>Error: {error}</p>}
-          {!loading && !error && (
-            <ProjectsOverviewColumns overview={overview} viewMode={viewMode} />
-          )}
-        </div>
-      </div>
+        }
+      >
+        {loading && <p style={{ color: UI.textMuted }}>Loading…</p>}
+        {error && <p style={{ color: "#cc3333" }}>Error: {error}</p>}
+        {!loading && !error && <ProjectsOverviewColumns overview={overview} viewMode={viewMode} />}
+      </SalesWorkspaceLayout>
 
       {pdfPages ? (
         <div
@@ -504,6 +405,6 @@ export default function SalesProjectsOverview() {
           </div>
         </div>
       ) : null}
-    </div>
+    </>
   );
 }

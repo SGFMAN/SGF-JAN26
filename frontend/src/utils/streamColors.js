@@ -1,17 +1,23 @@
-import { STREAM } from "./uiThemeTokens.js";
+import { INDICATOR, STREAM } from "./uiThemeTokens.js";
 import {
   FALLBACK_STREAMS,
+  SGF_NSW_STREAM,
   SGF_QLD_STREAM,
   SGF_VIC_STREAM,
   greenSalesStreams,
 } from "./streamsCatalog.js";
 
-/** @typedef {"vic" | "qld" | "green"} StreamColorGroup */
+/** @typedef {"vic" | "qld" | "nsw" | "green"} StreamColorGroup */
 
-/** @type {Record<StreamColorGroup, { darker: string, lighter: string }>} */
+/** @type {Record<StreamColorGroup, { darker: string, lighter: string, outline?: string }>} */
 export const STREAM_GROUP_COLORS = {
   vic: { darker: STREAM.vicBlue, lighter: STREAM.vicBlueLight },
   qld: { darker: STREAM.qldRed, lighter: STREAM.qldRedLight },
+  nsw: {
+    darker: INDICATOR.orangeDark,
+    lighter: INDICATOR.orangeLight,
+    outline: "#7A3E00",
+  },
   green: { darker: STREAM.streamGreen, lighter: STREAM.streamGreenLight },
 };
 
@@ -20,6 +26,7 @@ export function getStreamColorGroup(stream) {
   const s = (stream || "").trim();
   if (s === "SGF - VIC") return "vic";
   if (s === "SGF - QLD") return "qld";
+  if (s === "SGF - NSW") return "nsw";
   return "green";
 }
 
@@ -28,6 +35,7 @@ export function getStreamColorGroupFromState(state) {
   const s = (state || "").trim().toUpperCase();
   if (s === "VIC" || s === "VICTORIA") return "vic";
   if (s === "QLD" || s === "QUEENSLAND") return "qld";
+  if (s === "NSW" || s === "NEW SOUTH WALES") return "nsw";
   return "green";
 }
 
@@ -68,6 +76,7 @@ export function getHotlistAgreementRowBackground(item, { isGreenStream }) {
   const st = (item?.stream || "").trim();
   if (st === "SGF - VIC") return STREAM_GROUP_COLORS.vic.darker;
   if (st === "SGF - QLD") return STREAM_GROUP_COLORS.qld.darker;
+  if (st === "SGF - NSW") return STREAM_GROUP_COLORS.nsw.darker;
   if (isGreenStream?.(item)) return STREAM_GROUP_COLORS.green.darker;
   return "var(--sgf-text-primary)";
 }
@@ -83,6 +92,7 @@ export function buildSalesStreamColors(streams = FALLBACK_STREAMS) {
   const colors = {
     [SGF_VIC_STREAM]: STREAM_GROUP_COLORS.vic,
     [SGF_QLD_STREAM]: STREAM_GROUP_COLORS.qld,
+    [SGF_NSW_STREAM]: STREAM_GROUP_COLORS.nsw,
     "Green Streams": STREAM_GROUP_COLORS.green,
   };
   for (const stream of greenSalesStreams(catalog)) {

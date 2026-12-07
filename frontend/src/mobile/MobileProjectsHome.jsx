@@ -33,7 +33,7 @@ const STATE_OPTION_LABELS = {
 
 const STATUS_FILTERS_ROW_1 = [
   { key: "all", label: "All Projects" },
-  { key: "preEngagement", label: "Pre-Engagement" },
+  { key: "preEngagement", label: "Sold" },
   { key: "design", label: "Design" },
 ];
 

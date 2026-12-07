@@ -3,7 +3,7 @@
  */
 
 const PROJECT_STATUS_OPTIONS = [
-  "Pre-Engagement Phase",
+  "Sold",
   "Design Phase",
   "Permit Phase",
   "Ready to Build",
@@ -50,7 +50,8 @@ function normalizeNextOutsIncludedPhases(raw) {
   const seen = new Set();
   const out = [];
   for (const item of raw) {
-    const value = String(item ?? "").trim();
+    let value = String(item ?? "").trim();
+    if (value === "Pre-Engagement Phase") value = "Sold";
     if (!allowed.has(value) || seen.has(value)) continue;
     seen.add(value);
     out.push(value);

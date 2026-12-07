@@ -126,7 +126,11 @@ const FIELD_DEFINITIONS = {
   status: {
     label: "Project Status",
     values: [
-      "Pre-Engagement Phase",
+      "Enquiry",
+      "Quote",
+      "Hotlist",
+      "On Ice",
+      "Sold",
       "Design Phase",
       "Permit Phase",
       "Ready to Build",
@@ -134,7 +138,7 @@ const FIELD_DEFINITIONS = {
       "Cancelled",
       "Complete",
     ],
-    defaultValue: "Pre-Engagement Phase",
+    defaultValue: "Sold",
   },
   year: {
     label: "Year",

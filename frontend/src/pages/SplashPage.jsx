@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import useAppLogo from "../hooks/useAppLogo.js";
 import {
   setAuthSession,
   clearTabAuthStorage,
-  locationToRedirectPath,
 } from "../utils/auth";
 import { UI } from "../utils/uiThemeTokens";
 import { APP_VERSION } from "../utils/appVersion";
@@ -18,7 +17,6 @@ const PAGE_TEXT = UI.pageText;
 export default function SplashPage() {
   const logo = useAppLogo();
   const navigate = useNavigate();
-  const location = useLocation();
   const [users, setUsers] = useState([]);
   const [selectedUserId, setSelectedUserId] = useState("");
   const [password, setPassword] = useState("");
@@ -26,7 +24,7 @@ export default function SplashPage() {
   const [loggingIn, setLoggingIn] = useState(false);
 
   function redirectAfterAuth() {
-    navigate(locationToRedirectPath(location.state?.from, "/projects"), { replace: true });
+    navigate("/menu", { replace: true });
   }
 
   // Fresh launch / login screen: always require password. Do not auto-adopt a

@@ -40,7 +40,7 @@ const STATUS_MANAGER_VIEWS = [
       !isCancelledStatus(project.status) &&
       !isCompleteStatus(project.status),
   },
-  { key: "pre-engagement", label: "Pre-Engagement", match: (project) => isPreEngagementPhaseStatus(project.status) },
+  { key: "pre-engagement", label: "Sold", match: (project) => isPreEngagementPhaseStatus(project.status) },
   { key: "design", label: "Design", match: (project) => isDesignPhaseStatus(project.status) },
   { key: "permit", label: "Permit", match: (project) => isPermitPhaseStatus(project.status) },
   { key: "ready-to-build", label: "Ready to Build", match: (project) => isReadyToBuildStatus(project.status) },

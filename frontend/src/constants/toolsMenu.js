@@ -5,17 +5,14 @@ export const TOOLS_MENU_LINKS = [
   { to: "/maps", label: "Maps", access: "admin" },
   { to: "/apply-fields", label: "Apply Fields", access: "admin" },
   { to: "/planner", label: "Planner", access: "admin" },
-  { to: "/quick-concept", label: "Quick Concept", access: "quickconcept" },
   { to: "/archicad-viewer", label: "Archicad 3D Viewer", access: "admin" },
   { to: "/dan", label: "Dan", access: "admin" },
 ];
 
-/** Admin sees every tool. Quick Concept on its own shows only that tool. */
-export function visibleToolsLinks({ isAdmin = false, hasQuickConcept = false } = {}) {
-  return TOOLS_MENU_LINKS.filter((link) => {
-    if (link.access === "quickconcept") return hasQuickConcept || isAdmin;
-    return isAdmin;
-  });
+/** Admin tools only — Quick Concept lives on the Sales menu. */
+export function visibleToolsLinks({ isAdmin = false } = {}) {
+  if (!isAdmin) return [];
+  return TOOLS_MENU_LINKS;
 }
 
 export function isToolsPath(path) {

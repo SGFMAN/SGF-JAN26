@@ -211,7 +211,6 @@ export default function InConstruction() {
         >
           {/* Menu Buttons */}
           <MainSidebarMenu activePath={location.pathname} stateFilter={stateFilter} />
-          <div style={{ flex: 1 }} />
         </div>
         {/* Section 3: Projects */}
         <div

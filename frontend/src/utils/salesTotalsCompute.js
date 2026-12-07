@@ -1,6 +1,7 @@
 import { SALES_MONTHS, parseProjectStartDateISO } from "./salesMonths";
 import {
   FALLBACK_STREAMS,
+  SGF_NSW_STREAM,
   SGF_QLD_STREAM,
   SGF_VIC_STREAM,
   greenSalesStreams,
@@ -10,7 +11,12 @@ export { parseProjectStartDateISO };
 
 /** Fallback names when the streams catalog has not loaded yet. */
 export const SALES_TOTALS_GREEN_STREAMS = greenSalesStreams(FALLBACK_STREAMS);
-export const SALES_TOTALS_STREAMS = [SGF_VIC_STREAM, SGF_QLD_STREAM, ...SALES_TOTALS_GREEN_STREAMS];
+export const SALES_TOTALS_STREAMS = [
+  SGF_VIC_STREAM,
+  SGF_QLD_STREAM,
+  SGF_NSW_STREAM,
+  ...SALES_TOTALS_GREEN_STREAMS,
+];
 
 const MS_PER_DAY = 86400000;
 
@@ -456,8 +462,29 @@ export function getMonthProgressMeta(yearStr, monthIndex0, referenceDate = new D
 export function computeSalesTotalsData(yearFilteredProjects, progressMeta, streamsCatalog) {
   const catalog = Array.isArray(streamsCatalog) && streamsCatalog.length ? streamsCatalog : FALLBACK_STREAMS;
   const greenNames = greenSalesStreams(catalog);
-  const streamNames = [SGF_VIC_STREAM, SGF_QLD_STREAM, ...greenNames];
+  const streamNames = [SGF_VIC_STREAM, SGF_QLD_STREAM, SGF_NSW_STREAM, ...greenNames];
   const streamTotals = {};
+
+  const sumProjectCost = (projects) =>
+    projects.reduce((sum, project) => {
+      if (project?.project_cost) {
+        return sum + parseInt(project.project_cost.toString().replace(/[^0-9]/g, "") || 0, 10);
+      }
+      return sum;
+    }, 0);
+
+  const isVicState = (project) => {
+    const state = (project.state || "").trim().toUpperCase();
+    return state === "VIC" || state === "VICTORIA";
+  };
+  const isQldState = (project) => {
+    const state = (project.state || "").trim().toUpperCase();
+    return state === "QLD" || state === "QUEENSLAND";
+  };
+  const isNswState = (project) => {
+    const state = (project.state || "").trim().toUpperCase();
+    return state === "NSW" || state === "NEW SOUTH WALES";
+  };
 
   streamNames.forEach((stream) => {
     const streamProjects = yearFilteredProjects.filter((project) => {
@@ -465,16 +492,22 @@ export function computeSalesTotalsData(yearFilteredProjects, progressMeta, strea
       return projectMatchesStream(project.stream || "", stream, catalog);
     });
 
+    const vicProjectsForStream = streamProjects.filter(isVicState);
+    const qldProjectsForStream = streamProjects.filter(isQldState);
+    const nswProjectsForStream = streamProjects.filter(isNswState);
     const salesCount = streamProjects.length;
-    const totalCost = streamProjects.reduce((sum, project) => {
-      if (project?.project_cost) {
-        const cost = parseInt(project.project_cost.toString().replace(/[^0-9]/g, "") || 0, 10);
-        return sum + cost;
-      }
-      return sum;
-    }, 0);
+    const totalCost = sumProjectCost(streamProjects);
 
-    streamTotals[stream] = { salesCount, totalCost };
+    streamTotals[stream] = {
+      salesCount,
+      totalCost,
+      vic: vicProjectsForStream.length,
+      qld: qldProjectsForStream.length,
+      nsw: nswProjectsForStream.length,
+      vicCost: sumProjectCost(vicProjectsForStream),
+      qldCost: sumProjectCost(qldProjectsForStream),
+      nswCost: sumProjectCost(nswProjectsForStream),
+    };
   });
 
   let greenSales = 0;
@@ -486,20 +519,13 @@ export function computeSalesTotalsData(yearFilteredProjects, progressMeta, strea
   });
   const greenStreamsTotal = { salesCount: greenSales, totalCost: greenCost };
 
-  const greenStreamProjects = yearFilteredProjects.filter((project) => {
-    if (project.classification === "Home Office / Studio") return false;
-    return greenNames.some((stream) => projectMatchesStream(project.stream || "", stream, catalog));
-  });
-
   const greenStreamsStateBreakdown = {
-    vic: greenStreamProjects.filter((p) => {
-      const state = (p.state || "").trim().toUpperCase();
-      return state === "VIC" || state === "VICTORIA";
-    }).length,
-    qld: greenStreamProjects.filter((p) => {
-      const state = (p.state || "").trim().toUpperCase();
-      return state === "QLD" || state === "QUEENSLAND";
-    }).length,
+    vic: greenNames.reduce((sum, stream) => sum + (streamTotals[stream]?.vic || 0), 0),
+    qld: greenNames.reduce((sum, stream) => sum + (streamTotals[stream]?.qld || 0), 0),
+    nsw: greenNames.reduce((sum, stream) => sum + (streamTotals[stream]?.nsw || 0), 0),
+    vicCost: greenNames.reduce((sum, stream) => sum + (streamTotals[stream]?.vicCost || 0), 0),
+    qldCost: greenNames.reduce((sum, stream) => sum + (streamTotals[stream]?.qldCost || 0), 0),
+    nswCost: greenNames.reduce((sum, stream) => sum + (streamTotals[stream]?.nswCost || 0), 0),
   };
 
   const homeOfficeProjects = yearFilteredProjects.filter(
@@ -525,21 +551,26 @@ export function computeSalesTotalsData(yearFilteredProjects, progressMeta, strea
     const state = (project.state || "").trim().toUpperCase();
     return state === "QLD" || state === "QUEENSLAND";
   });
+  const nswProjects = yearFilteredProjects.filter((project) => {
+    if (project.classification === "Home Office / Studio") return false;
+    const state = (project.state || "").trim().toUpperCase();
+    return state === "NSW" || state === "NEW SOUTH WALES";
+  });
+
+  const sumCost = (projects) =>
+    projects.reduce((sum, project) => {
+      if (project?.project_cost) {
+        return sum + parseInt(project.project_cost.toString().replace(/[^0-9]/g, "") || 0, 10);
+      }
+      return sum;
+    }, 0);
 
   const vicSales = vicProjects.length;
-  const vicCost = vicProjects.reduce((sum, project) => {
-    if (project?.project_cost) {
-      return sum + parseInt(project.project_cost.toString().replace(/[^0-9]/g, "") || 0, 10);
-    }
-    return sum;
-  }, 0);
+  const vicCost = sumCost(vicProjects);
   const qldSales = qldProjects.length;
-  const qldCost = qldProjects.reduce((sum, project) => {
-    if (project?.project_cost) {
-      return sum + parseInt(project.project_cost.toString().replace(/[^0-9]/g, "") || 0, 10);
-    }
-    return sum;
-  }, 0);
+  const qldCost = sumCost(qldProjects);
+  const nswSales = nswProjects.length;
+  const nswCost = sumCost(nswProjects);
 
   const stateTotals = {
     VIC: {
@@ -551,6 +582,11 @@ export function computeSalesTotalsData(yearFilteredProjects, progressMeta, strea
       salesCount: qldSales,
       totalCost: qldCost,
       averagePrice: qldSales > 0 ? Math.round(qldCost / qldSales) : 0,
+    },
+    NSW: {
+      salesCount: nswSales,
+      totalCost: nswCost,
+      averagePrice: nswSales > 0 ? Math.round(nswCost / nswSales) : 0,
     },
   };
 
@@ -587,6 +623,7 @@ export function computeSalesTotalsData(yearFilteredProjects, progressMeta, strea
     projectedGreenStreamsValue: projectedForCost(greenStreamsTotal.totalCost),
     projectedVicStateValue: projectedForCost(stateTotals.VIC.totalCost),
     projectedQldStateValue: projectedForCost(stateTotals.QLD.totalCost),
+    projectedNswStateValue: projectedForCost(stateTotals.NSW.totalCost),
     projectedYearEndValue: projectedForCost(grandTotal.totalCost),
     projectedYearEndSales: projectedForCount(grandTotal.totalSales),
   };
@@ -604,6 +641,8 @@ export function formatStreamName(stream) {
       return { line1: "SGF - VIC", line2: " " };
     case "SGF - QLD":
       return { line1: "SGF - QLD", line2: " " };
+    case "SGF - NSW":
+      return { line1: "SGF - NSW", line2: " " };
     case "Dual Dwelling":
       return { line1: "DUAL", line2: "DWELLING" };
     case "ATA":
