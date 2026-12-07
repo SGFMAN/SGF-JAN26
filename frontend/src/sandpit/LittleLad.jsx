@@ -1,7 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import figureUrl from "./little-lad-figure.jpg";
 import defaultPolygons from "./littleLadPolygons.default.json";
-import { getApiHeaders, getLoggedInUserId, getLoggedInUserName } from "../utils/auth.js";
+import {
+  getApiHeaders,
+  getLoggedInUserId,
+  getLoggedInUserName,
+  isUserAdmin,
+} from "../utils/auth.js";
 import { buildLittleLadGiftBody } from "../utils/littleLadGift.js";
 import { UI } from "../utils/uiThemeTokens.js";
 
@@ -1247,6 +1252,7 @@ export default function LittleLad() {
   const [pulling, setPulling] = useState(false);
   /** paper → box → falling → open */
   const [giftPhase, setGiftPhase] = useState("paper");
+  const [isAdmin, setIsAdmin] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
   const [sendUsers, setSendUsers] = useState([]);
   const [sendLoading, setSendLoading] = useState(false);
@@ -1297,6 +1303,20 @@ export default function LittleLad() {
   useEffect(() => {
     giftPhaseRef.current = giftPhase;
   }, [giftPhase]);
+
+  useEffect(() => {
+    let cancelled = false;
+    isUserAdmin()
+      .then((admin) => {
+        if (!cancelled) setIsAdmin(Boolean(admin));
+      })
+      .catch(() => {
+        if (!cancelled) setIsAdmin(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     dancingRef.current = pulling && !editMode && giftPhase === "open";
@@ -1907,6 +1927,7 @@ export default function LittleLad() {
   );
 
   const openSendGift = useCallback(async () => {
+    if (!(await isUserAdmin())) return;
     setSendOpen(true);
     setSendError("");
     setSendNote("");
@@ -1931,6 +1952,7 @@ export default function LittleLad() {
   }, []);
 
   const sendGiftTo = useCallback(async (user) => {
+    if (!(await isUserAdmin())) return;
     if (!user?.id || sendingToId) return;
     setSendingToId(user.id);
     setSendError("");
@@ -2049,7 +2071,7 @@ export default function LittleLad() {
         </div>
       ) : null}
 
-      {ready ? (
+      {ready && isAdmin ? (
         <button
           type="button"
           onClick={openSendGift}
@@ -2073,7 +2095,7 @@ export default function LittleLad() {
         </button>
       ) : null}
 
-      {sendOpen ? (
+      {sendOpen && isAdmin ? (
         <div
           role="dialog"
           aria-modal="true"
