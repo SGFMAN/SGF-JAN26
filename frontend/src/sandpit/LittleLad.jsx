@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import figureUrl from "./little-lad-figure.jpg";
+import defaultPolygons from "./littleLadPolygons.default.json";
 import { getApiHeaders, getLoggedInUserId, getLoggedInUserName } from "../utils/auth.js";
 import { buildLittleLadGiftBody } from "../utils/littleLadGift.js";
 import { UI } from "../utils/uiThemeTokens.js";
@@ -49,30 +50,43 @@ function normalizeSection(src) {
   return { points, pivot: ensuredPivot, closed };
 }
 
+function sectionsFromParsed(parsed) {
+  // Support both { sections: {...} } and legacy flat section-map saves.
+  const source = parsed?.sections && typeof parsed.sections === "object" ? parsed.sections : parsed;
+  const sections = EMPTY_SECTIONS();
+  for (const def of SECTION_DEFS) {
+    sections[def.id] = normalizeSection(source?.[def.id]);
+  }
+  const draft = Array.isArray(parsed?.draft)
+    ? parsed.draft
+        .filter((p) => p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y)))
+        .map((p) => ({ x: Number(p.x), y: Number(p.y) }))
+    : [];
+  const activeSection = SECTION_DEFS.some((d) => d.id === parsed?.activeSection)
+    ? parsed.activeSection
+    : "head";
+  return { sections, draft, activeSection };
+}
+
+function hasClosedParts(sections) {
+  return SECTION_DEFS.some((def) => sections?.[def.id]?.closed);
+}
+
 function readSavedState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
+    if (raw) {
+      const local = sectionsFromParsed(JSON.parse(raw));
+      // Prefer local edits when present; otherwise fall back to shipped defaults.
+      if (hasClosedParts(local.sections)) return local;
+    }
+    return sectionsFromParsed(defaultPolygons);
+  } catch {
+    try {
+      return sectionsFromParsed(defaultPolygons);
+    } catch {
       return { sections: EMPTY_SECTIONS(), draft: [], activeSection: "head" };
     }
-    const parsed = JSON.parse(raw);
-    // Support both { sections: {...} } and legacy flat section-map saves.
-    const source = parsed?.sections && typeof parsed.sections === "object" ? parsed.sections : parsed;
-    const sections = EMPTY_SECTIONS();
-    for (const def of SECTION_DEFS) {
-      sections[def.id] = normalizeSection(source?.[def.id]);
-    }
-    const draft = Array.isArray(parsed?.draft)
-      ? parsed.draft
-          .filter((p) => p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y)))
-          .map((p) => ({ x: Number(p.x), y: Number(p.y) }))
-      : [];
-    const activeSection = SECTION_DEFS.some((d) => d.id === parsed?.activeSection)
-      ? parsed.activeSection
-      : "head";
-    return { sections, draft, activeSection };
-  } catch {
-    return { sections: EMPTY_SECTIONS(), draft: [], activeSection: "head" };
   }
 }
 
