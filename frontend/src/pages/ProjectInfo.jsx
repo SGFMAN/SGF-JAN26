@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { PROJECT_STATUS_OPTIONS as STATUS_OPTIONS } from "../utils/projectStatus";
+import { PROJECT_STATUS_OPTIONS as STATUS_OPTIONS, isCancelledStatus } from "../utils/projectStatus";
 import { CLASSIFICATION_OPTIONS } from "../utils/classifications";
 
 import { UI, MENU, INDICATOR } from "../utils/uiThemeTokens.js";
@@ -9,6 +9,8 @@ import { buildSavedButtonStyle } from "../utils/uiButtonStyles.js";
 import { openAuthedPdfInNewTab } from "../utils/openAuthedPdf.js";
 import { getApiHeaders, isUserAdmin } from "../utils/auth";
 import { registerProjectSaveFlush, trackProjectMutation } from "../utils/projectsListCache";
+import { useEmailSendOverlay } from "../components/EmailSendOverlay";
+import { sendCancelledJobInternalEmail } from "../utils/cancelledProjectEmail";
 const MONUMENT = UI.textPrimary;
 const WHITE = UI.cardBg;
 const FIELD_OUTLINE = `1px solid ${UI.outline}`;
@@ -50,6 +52,7 @@ function isQldState(value) {
 }
 
 export default function ProjectInfo({ project, onUpdate, onRequestRenovationDuplicate, onRequestLinkRenovationDuplicate }) {
+  const { runWithEmailOverlay } = useEmailSendOverlay();
   const [status, setStatus] = useState(project?.status || "");
   const [street, setStreet] = useState(project?.street || "");
   const [suburb, setSuburb] = useState(project?.suburb || "");
@@ -67,6 +70,9 @@ export default function ProjectInfo({ project, onUpdate, onRequestRenovationDupl
   const [pathLoading, setPathLoading] = useState(false);
   const [pathSaving, setPathSaving] = useState(false);
   const [pathError, setPathError] = useState("");
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  const [cancelConfirmPrevious, setCancelConfirmPrevious] = useState("");
+  const [cancelConfirmBusy, setCancelConfirmBusy] = useState(false);
   const [, setUiButtonStyleRevision] = useState(0);
 
   // Use ref to track latest values for saving
@@ -257,9 +263,16 @@ export default function ProjectInfo({ project, onUpdate, onRequestRenovationDupl
 
   async function handleStatusChange(e) {
     const newStatus = e.target.value;
+    if (isCancelledStatus(newStatus) && !isCancelledStatus(status)) {
+      setCancelConfirmPrevious(status);
+      setStatus(newStatus);
+      valuesRef.current.status = newStatus;
+      setCancelConfirmOpen(true);
+      return;
+    }
     setStatus(newStatus);
     valuesRef.current.status = newStatus;
-    if (String(newStatus).trim().toLowerCase() === "cancelled") {
+    if (isCancelledStatus(newStatus)) {
       setOnHold(false);
       setOnHoldReason("");
       valuesRef.current.onHold = false;
@@ -267,6 +280,40 @@ export default function ProjectInfo({ project, onUpdate, onRequestRenovationDupl
     }
     console.log("Saving status:", newStatus);
     await saveField("status", newStatus);
+  }
+
+  function dismissCancelConfirm() {
+    if (cancelConfirmBusy) return;
+    const previous = cancelConfirmPrevious || "";
+    setStatus(previous);
+    valuesRef.current.status = previous;
+    setCancelConfirmOpen(false);
+    setCancelConfirmPrevious("");
+  }
+
+  async function confirmCancelProject() {
+    if (cancelConfirmBusy) return;
+    setCancelConfirmBusy(true);
+    try {
+      setOnHold(false);
+      setOnHoldReason("");
+      valuesRef.current.onHold = false;
+      valuesRef.current.onHoldReason = "";
+      valuesRef.current.status = "Cancelled";
+      setStatus("Cancelled");
+      await saveField("status", "Cancelled");
+      const result = await sendCancelledJobInternalEmail(project, {
+        apiBaseUrl: API_URL,
+        runWithEmailOverlay,
+      });
+      if (!result.ok) {
+        alert(result.error || "Failed to send cancelled-job email.");
+      }
+      setCancelConfirmOpen(false);
+      setCancelConfirmPrevious("");
+    } finally {
+      setCancelConfirmBusy(false);
+    }
   }
 
   async function handleOnHoldChange(e) {
@@ -1020,6 +1067,79 @@ export default function ProjectInfo({ project, onUpdate, onRequestRenovationDupl
           </div>
         </div>
       )}
+      {cancelConfirmOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Confirm cancelled project"
+            onClick={dismissCancelConfirm}
+            style={{
+              position: "fixed",
+              inset: 0,
+              zIndex: 10050,
+              background: "rgba(0,0,0,0.45)",
+              display: "grid",
+              placeItems: "center",
+              padding: 20,
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: "min(420px, 100%)",
+                background: WHITE,
+                borderRadius: 12,
+                padding: "22px 22px 18px",
+                boxShadow: "0 18px 48px rgba(0,0,0,0.28)",
+                color: MONUMENT,
+              }}
+            >
+              <div style={{ fontSize: "1.15rem", fontWeight: 700, marginBottom: 10 }}>Cancel project?</div>
+              <div style={{ fontSize: "0.95rem", lineHeight: 1.45, marginBottom: 20 }}>
+                This job will be cancelled. Are you sure?
+              </div>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={dismissCancelConfirm}
+                  disabled={cancelConfirmBusy}
+                  style={{
+                    border: FIELD_OUTLINE,
+                    borderRadius: 8,
+                    padding: "9px 16px",
+                    background: WHITE,
+                    color: MONUMENT,
+                    cursor: cancelConfirmBusy ? "wait" : "pointer",
+                    fontFamily: "inherit",
+                    fontWeight: 600,
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void confirmCancelProject()}
+                  disabled={cancelConfirmBusy}
+                  style={{
+                    border: "none",
+                    borderRadius: 8,
+                    padding: "9px 16px",
+                    background: MENU.greenActive || "#2f6b4f",
+                    color: MENU.activeText || "#fff",
+                    cursor: cancelConfirmBusy ? "wait" : "pointer",
+                    fontFamily: "inherit",
+                    fontWeight: 700,
+                    opacity: cancelConfirmBusy ? 0.7 : 1,
+                  }}
+                >
+                  {cancelConfirmBusy ? "Working…" : "Yes"}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
       {showPathOpen &&
         createPortal(
           <div

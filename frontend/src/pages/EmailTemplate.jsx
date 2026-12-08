@@ -202,6 +202,9 @@ function getTemplateSection(templateName) {
   ) {
     return "New Project";
   }
+  if (n.includes("cancelled") || n.includes("canceled")) {
+    return "Cancelled";
+  }
   return "Misc";
 }
 

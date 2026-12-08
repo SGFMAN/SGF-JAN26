@@ -4,6 +4,7 @@ import {
   isGeneralNewProjectConfigEmpty,
   isGeneralDrawingsUploadConfigEmpty,
   normalizeNewProjectBranchFromRaw,
+  normalizeCancelledProjectBranch,
   normalizeDepositBalanceBranch,
   normalizeDrawingsUploadBranch,
   normalizeDrawingsFromToBranch,
@@ -748,9 +749,33 @@ const GLOBAL_EMAIL_SECTIONS = [
   { key: "depositBalance", label: "Deposit Balance" },
   { key: "windows", label: "Windows" },
   { key: "newProject", label: "New Project" },
+  { key: "cancelledProject", label: "Cancelled Project" },
   { key: "finalCertificates", label: "Final Certificates" },
   { key: "dj", label: "D&J" },
 ];
+
+const CANCELLED_PROJECT_SECTIONS = [
+  {
+    title: "Email to Team",
+    fields: [
+      { key: "teamEmailFrom", label: "Team Email - From", selectKind: "smtp" },
+      { key: "teamEmailTo", label: "Team Email - To", selectKind: "teamEmailToList" },
+    ],
+  },
+];
+
+function defaultCancelledProjectState() {
+  return normalizeCancelledProjectBranch({});
+}
+
+function defaultCancelledProjectSectionOpen() {
+  const open = { vic: {}, qld: {} };
+  for (const s of CANCELLED_PROJECT_SECTIONS) {
+    open.vic[s.title] = false;
+    open.qld[s.title] = false;
+  }
+  return open;
+}
 
 export default function StreamSettings() {
   const [emailNavScope, setEmailNavScope] = useState(EMAIL_NAV_GENERAL);
@@ -769,6 +794,9 @@ export default function StreamSettings() {
 
   const [smtpSlotEmails, setSmtpSlotEmails] = useState([]);
   const [newProjectSectionOpen, setNewProjectSectionOpen] = useState(defaultNewProjectSectionOpen);
+  const [cancelledProjectSectionOpen, setCancelledProjectSectionOpen] = useState(
+    defaultCancelledProjectSectionOpen
+  );
   const [depositBalanceSectionOpen, setDepositBalanceSectionOpen] = useState(defaultDepositBalanceSectionOpen);
   const [generalDrawingsSectionOpen, setGeneralDrawingsSectionOpen] = useState(defaultGeneralDrawingsSectionOpen);
   const [drawingSectionOpen, setDrawingSectionOpen] = useState(defaultDrawingSectionOpen);
@@ -784,6 +812,9 @@ export default function StreamSettings() {
   useEffect(() => {
     if (emailNavScope === EMAIL_NAV_GENERAL && globalEmailSection === "newProject") {
       setNewProjectSectionOpen(defaultNewProjectSectionOpen());
+    }
+    if (emailNavScope === EMAIL_NAV_GENERAL && globalEmailSection === "cancelledProject") {
+      setCancelledProjectSectionOpen(defaultCancelledProjectSectionOpen());
     }
     if (emailNavScope === EMAIL_NAV_GENERAL && globalEmailSection === "depositBalance") {
       setDepositBalanceSectionOpen(defaultDepositBalanceSectionOpen());
@@ -1171,6 +1202,37 @@ export default function StreamSettings() {
     void persistEmailGeneral(emailGeneralRef.current);
   }
 
+  function updateGeneralCancelledProjectField(region, fieldKey, value) {
+    let v = value;
+    if (fieldKey === "teamEmailFrom") {
+      v = v == null ? "" : String(v).trim();
+    }
+    if (fieldKey === "teamEmailTo") {
+      v = coerceNewProjectTeamEmailToArray(v);
+    }
+    const branchKey = region === "qld" ? "qld" : "vic";
+    const prev = emailGeneralRef.current || parseEmailGeneralJson(null);
+    const cpRoot =
+      prev.cancelledProject && typeof prev.cancelledProject === "object"
+        ? prev.cancelledProject
+        : { vic: defaultCancelledProjectState(), qld: defaultCancelledProjectState() };
+    const mergedBranch = {
+      ...defaultCancelledProjectState(),
+      ...(cpRoot[branchKey] && typeof cpRoot[branchKey] === "object" ? cpRoot[branchKey] : {}),
+      [fieldKey]: v,
+    };
+    const next = {
+      ...prev,
+      cancelledProject: { ...cpRoot, [branchKey]: mergedBranch },
+    };
+    emailGeneralRef.current = next;
+    setEmailGeneral(next);
+  }
+
+  function flushPersistGeneralCancelledProject() {
+    void persistEmailGeneral(emailGeneralRef.current);
+  }
+
   function toggleDrawingOption(stream, optionKey) {
     const next = normalizeStreamSettingsMap(streamSettingsMapRef.current, streamOptions);
     const row = next[stream] || { drawings: defaultDrawingsState() };
@@ -1213,6 +1275,18 @@ export default function StreamSettings() {
   const qldGenNp = {
     ...defaultNewProjectState(),
     ...(npRoot.qld && typeof npRoot.qld === "object" ? npRoot.qld : {}),
+  };
+  const cpRoot =
+    emailGeneral.cancelledProject && typeof emailGeneral.cancelledProject === "object"
+      ? emailGeneral.cancelledProject
+      : { vic: defaultCancelledProjectState(), qld: defaultCancelledProjectState() };
+  const vicGenCp = {
+    ...defaultCancelledProjectState(),
+    ...(cpRoot.vic && typeof cpRoot.vic === "object" ? cpRoot.vic : {}),
+  };
+  const qldGenCp = {
+    ...defaultCancelledProjectState(),
+    ...(cpRoot.qld && typeof cpRoot.qld === "object" ? cpRoot.qld : {}),
   };
   const dbRoot =
     emailGeneral.depositBalance && typeof emailGeneral.depositBalance === "object"
@@ -2393,6 +2467,159 @@ export default function StreamSettings() {
                                         </div>
                                       ))
                                     )}
+                                  </div>
+                                ) : null}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          ) : globalEmailSection === "cancelledProject" ? (
+            <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: "flex", flexDirection: "column" }}>
+              <div style={{ ...columnPanelStyle, minHeight: "100%" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "10px",
+                    paddingBottom: "6px",
+                    borderBottom: `1px solid ${MONUMENT}22`,
+                    marginBottom: "10px",
+                  }}
+                >
+                  <h4 style={{ ...columnTitleStyle, margin: 0, paddingBottom: 0, borderBottom: "none", flex: "1 1 140px" }}>
+                    Cancelled Project
+                  </h4>
+                </div>
+                <p style={{ margin: "0 0 12px", fontSize: "0.86rem", color: UI.textMuted, lineHeight: 1.45 }}>
+                  Used when a project status is set to Cancelled. VIC vs QLD follows the project&apos;s state. Email to
+                  Team uses one From and an unlimited Team Email — To list.
+                </p>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "12px" }}>
+                  {[
+                    { title: "VIC", region: "vic", data: vicGenCp },
+                    { title: "QLD", region: "qld", data: qldGenCp },
+                  ].map(({ title, region, data }) => {
+                    const columnKey = region;
+                    return (
+                      <div key={title} style={{ ...columnPanelStyle, minHeight: 0 }}>
+                        <h5 style={{ margin: "0 0 8px 0", fontSize: "0.9rem", fontWeight: 700, color: MONUMENT }}>
+                          {title}
+                        </h5>
+                        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                          {CANCELLED_PROJECT_SECTIONS.map((section) => {
+                            const sectionExpanded = !!cancelledProjectSectionOpen[columnKey]?.[section.title];
+                            return (
+                              <div
+                                key={section.title}
+                                style={{
+                                  display: "flex",
+                                  flexDirection: "column",
+                                  gap: sectionExpanded ? "10px" : "0",
+                                  ...NEW_PROJECT_SECTION_BLUE,
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "space-between",
+                                    gap: "8px",
+                                    padding: "2px 0 8px 0",
+                                    borderBottom: sectionExpanded ? "1px solid #4d93d955" : "none",
+                                  }}
+                                >
+                                  <button
+                                    type="button"
+                                    disabled={saving}
+                                    onClick={() => {
+                                      setCancelledProjectSectionOpen((prev) => {
+                                        const currentlyOpen = !!prev[columnKey]?.[section.title];
+                                        const nextColumnState = {};
+                                        for (const s of CANCELLED_PROJECT_SECTIONS) {
+                                          nextColumnState[s.title] = false;
+                                        }
+                                        if (!currentlyOpen) {
+                                          nextColumnState[section.title] = true;
+                                        }
+                                        return {
+                                          ...prev,
+                                          [columnKey]: nextColumnState,
+                                        };
+                                      });
+                                    }}
+                                    style={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                      justifyContent: "space-between",
+                                      gap: "8px",
+                                      flex: 1,
+                                      minWidth: 0,
+                                      margin: 0,
+                                      padding: 0,
+                                      border: "none",
+                                      background: "transparent",
+                                      cursor: saving ? "wait" : "pointer",
+                                      textAlign: "left",
+                                      fontFamily: "inherit",
+                                    }}
+                                  >
+                                    <span
+                                      style={{
+                                        fontSize: "0.82rem",
+                                        fontWeight: 700,
+                                        color: "var(--sgf-text-primary)",
+                                        letterSpacing: "0.02em",
+                                      }}
+                                    >
+                                      {section.title}
+                                    </span>
+                                    <span
+                                      aria-hidden
+                                      style={{ fontSize: "0.75rem", color: "var(--sgf-text-primary)", flexShrink: 0 }}
+                                    >
+                                      {sectionExpanded ? "▾" : "▸"}
+                                    </span>
+                                  </button>
+                                </div>
+                                {sectionExpanded ? (
+                                  <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                                    {section.fields.map(({ key, label, selectKind = "smtp" }) => (
+                                      <div key={key} style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                        <span
+                                          style={{ fontSize: "0.78rem", fontWeight: 600, color: `${MONUMENT}b3` }}
+                                        >
+                                          {label}
+                                        </span>
+                                        {selectKind === "teamEmailToList" ? (
+                                          <NewProjectTeamEmailToListEditor
+                                            emails={data.teamEmailTo}
+                                            disabled={saving}
+                                            onListChange={(next) =>
+                                              updateGeneralCancelledProjectField(region, "teamEmailTo", next)
+                                            }
+                                            onCommit={flushPersistGeneralCancelledProject}
+                                          />
+                                        ) : (
+                                          <DrawingNotifySmtpSelect
+                                            smtpOptions={smtpSlotEmails}
+                                            value={data[key] || ""}
+                                            disabled={saving}
+                                            onValueChange={(next) =>
+                                              updateGeneralCancelledProjectField(region, key, next)
+                                            }
+                                            onCommit={flushPersistGeneralCancelledProject}
+                                          />
+                                        )}
+                                      </div>
+                                    ))}
                                   </div>
                                 ) : null}
                               </div>

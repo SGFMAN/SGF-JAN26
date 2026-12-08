@@ -118,20 +118,56 @@ export function newProjectTeamEmailToForPersist(raw) {
 /** Strip empty team To rows before writing `email_general_json`. */
 export function emailGeneralJsonForPersist(eg) {
   if (!eg || typeof eg !== "object" || Array.isArray(eg)) return eg;
-  const np = eg.newProject;
-  if (!np || typeof np !== "object" || Array.isArray(np)) return eg;
-  const stripBranch = (b) => {
+  const stripTeamToBranch = (b) => {
     if (!b || typeof b !== "object" || Array.isArray(b)) return b;
     return { ...b, teamEmailTo: newProjectTeamEmailToForPersist(b.teamEmailTo) };
   };
+  let next = eg;
+  const np = eg.newProject;
+  if (np && typeof np === "object" && !Array.isArray(np)) {
+    next = {
+      ...next,
+      newProject: {
+        ...np,
+        vic: stripTeamToBranch(np.vic && typeof np.vic === "object" ? np.vic : {}),
+        qld: stripTeamToBranch(np.qld && typeof np.qld === "object" ? np.qld : {}),
+      },
+    };
+  }
+  const cp = next.cancelledProject;
+  if (cp && typeof cp === "object" && !Array.isArray(cp)) {
+    next = {
+      ...next,
+      cancelledProject: {
+        ...cp,
+        vic: stripTeamToBranch(cp.vic && typeof cp.vic === "object" ? cp.vic : {}),
+        qld: stripTeamToBranch(cp.qld && typeof cp.qld === "object" ? cp.qld : {}),
+      },
+    };
+  }
+  return next;
+}
+
+/** Cancelled Project → Email to Team branch (From + unlimited To). */
+export function normalizeCancelledProjectBranch(raw) {
+  const b = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const trim = (v) => (v == null ? "" : String(v).trim());
   return {
-    ...eg,
-    newProject: {
-      ...np,
-      vic: stripBranch(np.vic && typeof np.vic === "object" ? np.vic : {}),
-      qld: stripBranch(np.qld && typeof np.qld === "object" ? np.qld : {}),
-    },
+    teamEmailFrom: trim(b.teamEmailFrom),
+    teamEmailTo: coerceNewProjectTeamEmailToArray(b.teamEmailTo),
   };
+}
+
+function emptyCancelledProjectBranch() {
+  return normalizeCancelledProjectBranch({});
+}
+
+/** Cancelled Project email fields for this project (VIC vs QLD by project state). */
+export function getGeneralCancelledProjectBranch(settings, project) {
+  const eg = parseEmailGeneralJson(settings?.email_general_json);
+  const code = generalEmailStateCode(project);
+  const key = code === "QLD" ? "qld" : "vic";
+  return normalizeCancelledProjectBranch(eg.cancelledProject?.[key]);
 }
 
 /** Normalize one VIC or QLD New Project branch (same rules as legacy stream rows). */
@@ -558,6 +594,7 @@ export function parseEmailGeneralJson(raw) {
     windows: { ...EMPTY_WINDOWS },
     finalCertificates: { vic: emptyFinalCertificatesBranch(), qld: emptyFinalCertificatesBranch() },
     newProject: { vic: emptyNewProjectBranch(), qld: emptyNewProjectBranch() },
+    cancelledProject: { vic: emptyCancelledProjectBranch(), qld: emptyCancelledProjectBranch() },
     depositBalance: { vic: emptyDepositBalanceBranch(), qld: emptyDepositBalanceBranch() },
     drawingsUpload: { vic: emptyDrawingsUploadBranch(), qld: emptyDrawingsUploadBranch() },
     designNotes: { vic: emptyDrawingsFromToBranch(), qld: emptyDrawingsFromToBranch() },
@@ -585,6 +622,10 @@ export function parseEmailGeneralJson(raw) {
       ? o.finalCertificates
       : {};
   const npRoot = o.newProject && typeof o.newProject === "object" && !Array.isArray(o.newProject) ? o.newProject : {};
+  const cpRoot =
+    o.cancelledProject && typeof o.cancelledProject === "object" && !Array.isArray(o.cancelledProject)
+      ? o.cancelledProject
+      : {};
   const dbRoot =
     o.depositBalance && typeof o.depositBalance === "object" && !Array.isArray(o.depositBalance)
       ? o.depositBalance
@@ -643,6 +684,10 @@ export function parseEmailGeneralJson(raw) {
     newProject: {
       vic: normalizeNewProjectBranchFromRaw(npRoot.vic),
       qld: normalizeNewProjectBranchFromRaw(npRoot.qld),
+    },
+    cancelledProject: {
+      vic: normalizeCancelledProjectBranch(cpRoot.vic),
+      qld: normalizeCancelledProjectBranch(cpRoot.qld),
     },
     depositBalance: {
       vic: normalizeDepositBalanceBranch(dbRoot.vic),
