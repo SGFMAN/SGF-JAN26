@@ -4,10 +4,11 @@ import salesImage from "../images/Sales.png";
 import designImage from "../images/Design.png";
 import constructionImage from "../images/construciton.png";
 import useIsMobile from "../hooks/useIsMobile";
+import useAppLogo from "../hooks/useAppLogo";
 import TimeSheetModal from "../components/TimeSheetModal";
 import { prefetchConstructionProjectsForTimeSheet } from "../utils/timeSheetProjects";
 import { getLoggedInUserId, getLoggedInUserName } from "../utils/auth";
-import { MENU, UI, TEXT } from "../utils/uiThemeTokens";
+import { MENU, UI } from "../utils/uiThemeTokens";
 
 const API_URL = "";
 
@@ -19,6 +20,7 @@ const TILES = [
 
 export default function MenuPage() {
   const isMobile = useIsMobile();
+  const logo = useAppLogo();
   const [timeSheetOpen, setTimeSheetOpen] = useState(false);
   const [userName, setUserName] = useState(() => getLoggedInUserName());
 
@@ -63,46 +65,70 @@ export default function MenuPage() {
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
-            justifyContent: "center",
-            gap: "20px",
-            padding: "24px",
+            padding: "20px 24px 24px",
             boxSizing: "border-box",
           }}
         >
-          <p
+          <img
+            src={logo}
+            alt="SGF Central"
+            draggable={false}
             style={{
-              margin: 0,
-              color: TEXT.dark,
-              fontSize: "1rem",
-              fontWeight: 500,
-              textAlign: "center",
+              width: "min(220px, 70vw)",
+              height: "auto",
+              display: "block",
+              objectFit: "contain",
+              userSelect: "none",
+              flexShrink: 0,
+            }}
+          />
+          <div
+            style={{
+              flex: 1,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "20px",
+              width: "100%",
+              minHeight: 0,
             }}
           >
-            Logged in as: {userName || "User"}
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              prefetchConstructionProjectsForTimeSheet().then(() => {
-                setTimeSheetOpen(true);
-              });
-            }}
-            style={{
-              width: "min(320px, 100%)",
-              minHeight: "56px",
-              padding: "16px 24px",
-              border: "none",
-              borderRadius: "12px",
-              background: MENU.purpleLight,
-              color: MENU.activeText,
-              fontSize: "1.25rem",
-              fontWeight: 600,
-              letterSpacing: "0.4px",
-              cursor: "pointer",
-            }}
-          >
-            Time Sheet
-          </button>
+            <p
+              style={{
+                margin: 0,
+                color: UI.pageText,
+                fontSize: "1.05rem",
+                fontWeight: 600,
+                textAlign: "center",
+              }}
+            >
+              Logged in as: {userName || "User"}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                prefetchConstructionProjectsForTimeSheet().then(() => {
+                  setTimeSheetOpen(true);
+                });
+              }}
+              style={{
+                width: "min(320px, 100%)",
+                minHeight: "56px",
+                padding: "16px 24px",
+                border: "none",
+                borderRadius: "12px",
+                background: MENU.purpleLight,
+                color: MENU.activeText,
+                fontSize: "1.25rem",
+                fontWeight: 600,
+                letterSpacing: "0.4px",
+                cursor: "pointer",
+              }}
+            >
+              Time Sheet
+            </button>
+          </div>
         </div>
         <TimeSheetModal open={timeSheetOpen} onClose={() => setTimeSheetOpen(false)} />
       </>
