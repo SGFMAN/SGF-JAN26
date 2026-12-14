@@ -629,6 +629,161 @@ function NewProjectTeamEmailToListEditor({ emails, disabled, onListChange, onCom
   );
 }
 
+const TEAM_TO_MANUAL = "__manual__";
+
+/** Multi-To list: pick an SMTP address or enter one manually. */
+function TeamEmailToSmtpListEditor({ emails, smtpOptions, disabled, onListChange, onCommit }) {
+  const externalList = coerceNewProjectTeamEmailToArray(emails);
+  const [list, setList] = useState(externalList);
+  const [manualByIndex, setManualByIndex] = useState({});
+  const externalKey = JSON.stringify(externalList);
+
+  useEffect(() => {
+    const next = coerceNewProjectTeamEmailToArray(emails);
+    setList(next);
+    setManualByIndex((prev) => {
+      const mapped = {};
+      next.forEach((email, i) => {
+        const t = String(email || "").trim();
+        const inSmtp =
+          t !== "" && smtpOptions.some((o) => o.toLowerCase() === t.toLowerCase());
+        mapped[i] = prev[i] === true ? true : t !== "" && !inSmtp;
+      });
+      return mapped;
+    });
+  }, [externalKey, emails, smtpOptions]);
+
+  function updateAt(i, val) {
+    const next = [...list];
+    next[i] = val;
+    setList(next);
+    onListChange(next);
+  }
+
+  function addRow(e) {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    const next = [...list, ""];
+    setList(next);
+    onListChange(next);
+    setManualByIndex((prev) => ({ ...prev, [next.length - 1]: false }));
+  }
+
+  function removeAt(i) {
+    const next = list.filter((_, j) => j !== i);
+    setList(next);
+    onListChange(next);
+    setManualByIndex((prev) => {
+      const mapped = {};
+      next.forEach((_, j) => {
+        const old = j < i ? j : j + 1;
+        mapped[j] = !!prev[old];
+      });
+      return mapped;
+    });
+    onCommit();
+  }
+
+  function selectModeValue(email, isManual) {
+    const t = String(email || "").trim();
+    if (isManual) return TEAM_TO_MANUAL;
+    if (!t) return "";
+    const match = smtpOptions.find((o) => o.toLowerCase() === t.toLowerCase());
+    return match || TEAM_TO_MANUAL;
+  }
+
+  function onModeChange(i, selected) {
+    if (selected === TEAM_TO_MANUAL) {
+      setManualByIndex((prev) => ({ ...prev, [i]: true }));
+      return;
+    }
+    setManualByIndex((prev) => ({ ...prev, [i]: false }));
+    updateAt(i, selected);
+    onCommit();
+  }
+
+  const btnStyle = {
+    fontSize: "0.82rem",
+    fontWeight: 600,
+    padding: "6px 10px",
+    borderRadius: "8px",
+    border: `1px solid ${MONUMENT}55`,
+    background: WHITE,
+    color: MONUMENT,
+    cursor: disabled ? "not-allowed" : "pointer",
+    opacity: disabled ? 0.55 : 1,
+  };
+
+  const scrollAreaStyle = {
+    maxHeight: "min(28vh, 200px)",
+    overflowY: "auto",
+    overflowX: "hidden",
+    display: "flex",
+    flexDirection: "column",
+    gap: "8px",
+    minHeight: 0,
+    paddingRight: "6px",
+    boxSizing: "border-box",
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 }}>
+      <div style={scrollAreaStyle}>
+        {list.length === 0 ? (
+          <span style={{ fontSize: "0.82rem", color: `${MONUMENT}99` }}>No addresses yet.</span>
+        ) : null}
+        {list.map((email, i) => {
+          const isManual = !!manualByIndex[i];
+          const modeValue = selectModeValue(email, isManual);
+          return (
+            <div
+              key={i}
+              style={{ display: "flex", flexDirection: "column", gap: "6px", minWidth: 0 }}
+            >
+              <div style={{ display: "flex", gap: "8px", alignItems: "center", minWidth: 0 }}>
+                <select
+                  value={modeValue}
+                  disabled={disabled}
+                  onChange={(e) => onModeChange(i, e.target.value)}
+                  style={{ ...selectStyle, flex: 1, minWidth: 0 }}
+                >
+                  <option value="">— None —</option>
+                  {smtpOptions.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                  <option value={TEAM_TO_MANUAL}>Enter manually…</option>
+                </select>
+                <button type="button" disabled={disabled} style={btnStyle} onClick={() => removeAt(i)}>
+                  Remove
+                </button>
+              </div>
+              {isManual || modeValue === TEAM_TO_MANUAL ? (
+                <input
+                  type="text"
+                  autoComplete="off"
+                  value={email}
+                  onChange={(e) => updateAt(i, e.target.value)}
+                  onBlur={onCommit}
+                  disabled={disabled}
+                  placeholder="name@example.com"
+                  style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }}
+                />
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ flexShrink: 0 }}>
+        <button type="button" disabled={disabled} style={btnStyle} onClick={addRow}>
+          Add email
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function canonicalizeNewProjectClientToToken(raw) {
   const v = raw == null ? "" : String(raw).trim();
   if (!v) return "";
@@ -759,7 +914,7 @@ const CANCELLED_PROJECT_SECTIONS = [
     title: "Email to Team",
     fields: [
       { key: "teamEmailFrom", label: "Team Email - From", selectKind: "smtp" },
-      { key: "teamEmailTo", label: "Team Email - To", selectKind: "teamEmailToList" },
+      { key: "teamEmailTo", label: "Team Email - To", selectKind: "teamEmailToSmtpList" },
     ],
   },
 ];
@@ -2598,9 +2753,10 @@ export default function StreamSettings() {
                                         >
                                           {label}
                                         </span>
-                                        {selectKind === "teamEmailToList" ? (
-                                          <NewProjectTeamEmailToListEditor
+                                        {selectKind === "teamEmailToSmtpList" ? (
+                                          <TeamEmailToSmtpListEditor
                                             emails={data.teamEmailTo}
+                                            smtpOptions={smtpSlotEmails}
                                             disabled={saving}
                                             onListChange={(next) =>
                                               updateGeneralCancelledProjectField(region, "teamEmailTo", next)

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { formatSalesTotalsCurrency } from "../utils/salesTotalsCompute";
 import {
   SGF_NSW_STREAM,
@@ -9,11 +9,10 @@ import {
 import { STREAM_GROUP_COLORS } from "../utils/streamColors";
 
 /**
- * Layout rules:
- * - Purple stream: left edge pinned left; right edge resizable
- * - Green totals: right edge pinned right; left edge resizable
- * - VIC/QLD/NSW: equal width; resize any edge updates all three
- * - Grab any state header: slide the trio left/right — no widths change
+ * Fixed layout (locked after user-chosen sizes):
+ * - Whole card: W 1558 · H 662 · X 0 · Y 0
+ * - Stream 284 · State 270 · National 240 · State slide 27
+ * No resize / drag — sizes come only from the constants below.
  */
 
 const FRAME = "#2a2b2e";
@@ -29,15 +28,10 @@ const DEFAULT_WIDTH = 1558;
 const DEFAULT_HEIGHT = 662;
 const DEFAULT_BOX_X = 0;
 const DEFAULT_BOX_Y = 0;
-const MIN_WIDTH = 520;
-const MIN_HEIGHT = 360;
 const DEFAULT_STATE_COL = 270;
 const DEFAULT_STATE_SLIDE = 27;
-const MIN_STATE_COL = 72;
 const DEFAULT_LABEL_COL = 284;
 const DEFAULT_NATIONAL_COL = 240;
-const MIN_LABEL_COL = 72;
-const MIN_NATIONAL_COL = 72;
 
 const VIC = "#4A90E2";
 const QLD = "#C45B66";
@@ -65,7 +59,6 @@ const GRAND_RAINBOW_BORDER = "#ffffff";
 
 const SALES_COLOR_SCHEME_KEY = "sgf.salesTotals.colorScheme";
 const SALES_SIMPLE_VIEW_KEY = "sgf.salesTotals.simpleView";
-const SALES_COLUMN_LAYOUT_KEY = "sgf.salesTotals.columnLayout";
 const COLOR_SCHEME_CLASSIC = "classic";
 const COLOR_SCHEME_STREAMS = "streams";
 
@@ -86,35 +79,6 @@ function readSalesSimpleView() {
     /* ignore */
   }
   return false;
-}
-
-function readSalesColumnLayout() {
-  try {
-    const raw = localStorage.getItem(SALES_COLUMN_LAYOUT_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return null;
-    const num = (v, min, fallback) => {
-      const n = Number(v);
-      return Number.isFinite(n) ? Math.max(min, Math.round(n)) : fallback;
-    };
-    return {
-      stateColWidth: num(parsed.stateColWidth, MIN_STATE_COL, DEFAULT_STATE_COL),
-      labelColWidth: num(parsed.labelColWidth, MIN_LABEL_COL, DEFAULT_LABEL_COL),
-      nationalColWidth: num(parsed.nationalColWidth, MIN_NATIONAL_COL, DEFAULT_NATIONAL_COL),
-      stateSlide: num(parsed.stateSlide, 0, DEFAULT_STATE_SLIDE),
-    };
-  } catch {
-    return null;
-  }
-}
-
-function writeSalesColumnLayout(layout) {
-  try {
-    localStorage.setItem(SALES_COLUMN_LAYOUT_KEY, JSON.stringify(layout));
-  } catch {
-    /* ignore */
-  }
 }
 
 function solidTone(darker, lighter, outline = darker) {
@@ -959,371 +923,21 @@ export default function SalesTotalsDashboard({
         }
       : {};
 
-  const [boxSize, setBoxSize] = useState({ width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT });
-  const [boxPos, setBoxPos] = useState({ left: DEFAULT_BOX_X, top: DEFAULT_BOX_Y });
-  const [isBoxDragging, setIsBoxDragging] = useState(false);
   const [simpleView, setSimpleView] = useState(readSalesSimpleView);
   const [colorScheme, setColorScheme] = useState(readSalesColorScheme);
   const palette = buildSalesColorScheme(colorScheme, accent);
-  const savedLayout = useMemo(() => readSalesColumnLayout(), []);
-  const [stateColWidth, setStateColWidth] = useState(
-    () => savedLayout?.stateColWidth ?? DEFAULT_STATE_COL
-  );
-  const [labelColWidth, setLabelColWidth] = useState(
-    () => savedLayout?.labelColWidth ?? DEFAULT_LABEL_COL
-  );
-  const [nationalColWidth, setNationalColWidth] = useState(
-    () => savedLayout?.nationalColWidth ?? DEFAULT_NATIONAL_COL
-  );
-  /** Slide offset of the state trio inside the middle flex region (px from left). */
-  const [stateSlide, setStateSlide] = useState(() => savedLayout?.stateSlide ?? DEFAULT_STATE_SLIDE);
 
-  const dragRef = useRef(null);
-  const midRef = useRef(null);
-  const shellRef = useRef(null);
-  const boxPosRef = useRef(boxPos);
-  const boxSizeRef = useRef(boxSize);
-  boxPosRef.current = boxPos;
-  boxSizeRef.current = boxSize;
+  // Locked layout — hardcoded sizes only (no resize/drag/localStorage overrides).
+  const boxSize = { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT };
+  const boxPos = { left: DEFAULT_BOX_X, top: DEFAULT_BOX_Y };
+  const stateColWidth = DEFAULT_STATE_COL;
+  const labelColWidth = DEFAULT_LABEL_COL;
+  const nationalColWidth = DEFAULT_NATIONAL_COL;
+  const stateSlide = DEFAULT_STATE_SLIDE;
 
   const stateCount = keys.length;
   const stateGaps = Math.max(0, stateCount - 1) * COL_GAP;
   const trioWidth = stateCount * stateColWidth + stateGaps;
-
-  const maxStateWidthForMid = (midW) =>
-    Math.max(MIN_STATE_COL, Math.floor((Math.max(0, midW) - stateGaps) / Math.max(1, stateCount)));
-
-  const getShellSize = useCallback(() => {
-    const shell = shellRef.current;
-    if (!shell) return { w: 0, h: 0 };
-    return { w: shell.clientWidth, h: shell.clientHeight };
-  }, []);
-
-  const clampBoxInShell = useCallback((left, top, width, height) => {
-    const { w: shellW, h: shellH } = getShellSize();
-    if (shellW <= 0 || shellH <= 0) {
-      return { left, top, width, height };
-    }
-    const nextW = Math.max(MIN_WIDTH, Math.min(width, shellW));
-    const nextH =
-      height == null ? null : Math.max(MIN_HEIGHT, Math.min(height, shellH));
-    const maxLeft = Math.max(0, shellW - nextW);
-    const maxTop = Math.max(0, shellH - (nextH ?? Math.min(shellH, MIN_HEIGHT)));
-    return {
-      left: Math.max(0, Math.min(maxLeft, left)),
-      top: Math.max(0, Math.min(maxTop, top)),
-      width: nextW,
-      height: nextH,
-    };
-  }, [getShellSize]);
-
-  // Place box centered (or top-centered) on first layout; re-clamp if shell shrinks
-  useLayoutEffect(() => {
-    const shell = shellRef.current;
-    const box = dragRef.current;
-    if (!shell || !box) return;
-    const shellW = shell.clientWidth;
-    const shellH = shell.clientHeight;
-    if (shellW <= 0 || shellH <= 0) return;
-
-    const pos = boxPosRef.current;
-    const size = boxSizeRef.current;
-    const boxH = size.height != null ? size.height : Math.round(box.getBoundingClientRect().height);
-    const nextW = Math.min(size.width, shellW);
-
-    if (pos.left == null || pos.top == null) {
-      const left = Math.max(0, Math.round((shellW - nextW) / 2));
-      const top = fillAvailable ? 0 : Math.max(0, Math.round((shellH - boxH) / 2));
-      setBoxPos({ left, top });
-      if (nextW !== size.width) {
-        setBoxSize((s) => ({ ...s, width: nextW }));
-      }
-      return;
-    }
-
-    const clamped = clampBoxInShell(pos.left, pos.top, size.width, size.height);
-    if (
-      clamped.left !== pos.left ||
-      clamped.top !== pos.top ||
-      clamped.width !== size.width ||
-      clamped.height !== size.height
-    ) {
-      setBoxPos({ left: clamped.left, top: clamped.top });
-      if (clamped.width !== size.width || clamped.height !== size.height) {
-        setBoxSize({ width: clamped.width, height: clamped.height });
-      }
-    }
-  }, [boxSize.width, boxSize.height, clampBoxInShell, fillAvailable]);
-
-  // Keep trio inside middle (purple|gap … gap|green) — clamp width + slide
-  useLayoutEffect(() => {
-    // Hidden in simple view — clientWidth is 0 and must not overwrite saved widths.
-    if (simpleView) return;
-    const mid = midRef.current;
-    if (!mid) return;
-    const midW = mid.clientWidth;
-    if (midW <= 0) return;
-    const maxW = maxStateWidthForMid(midW);
-    if (stateColWidth > maxW) {
-      setStateColWidth(maxW);
-      return;
-    }
-    const maxSlide = Math.max(0, midW - trioWidth);
-    setStateSlide((s) => Math.max(0, Math.min(maxSlide, s)));
-  }, [
-    simpleView,
-    trioWidth,
-    stateColWidth,
-    boxSize.width,
-    labelColWidth,
-    nationalColWidth,
-    stateCount,
-    stateGaps,
-  ]);
-
-  useEffect(() => {
-    writeSalesColumnLayout({
-      stateColWidth,
-      labelColWidth,
-      nationalColWidth,
-      stateSlide,
-    });
-  }, [stateColWidth, labelColWidth, nationalColWidth, stateSlide]);
-
-  const onBoxResizeStart = useCallback(
-    (edge, e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const startX = e.clientX;
-      const startY = e.clientY;
-      const startW = boxSize.width;
-      const el = dragRef.current;
-      const startH =
-        boxSize.height != null ? boxSize.height : el ? el.getBoundingClientRect().height : MIN_HEIGHT;
-      const startLeft = boxPos.left ?? 0;
-      const startTop = boxPos.top ?? 0;
-      const { w: shellW, h: shellH } = getShellSize();
-
-      const onMove = (ev) => {
-        let nextLeft = startLeft;
-        let nextTop = startTop;
-        let nextW = startW;
-        let nextH = startH;
-
-        if (edge === "right" || edge === "corner") {
-          const maxW = Math.max(MIN_WIDTH, shellW - startLeft);
-          nextW = Math.max(MIN_WIDTH, Math.min(maxW, startW + (ev.clientX - startX)));
-        }
-        if (edge === "left") {
-          const rightEdge = startLeft + startW;
-          const rawLeft = startLeft + (ev.clientX - startX);
-          nextLeft = Math.max(0, Math.min(rightEdge - MIN_WIDTH, rawLeft));
-          nextW = rightEdge - nextLeft;
-        }
-        if (edge === "bottom" || edge === "corner") {
-          const maxH = Math.max(MIN_HEIGHT, shellH - startTop);
-          nextH = Math.max(MIN_HEIGHT, Math.min(maxH, startH + (ev.clientY - startY)));
-        }
-
-        setBoxPos({ left: Math.round(nextLeft), top: Math.round(nextTop) });
-        setBoxSize({
-          width: Math.round(nextW),
-          height: edge === "left" || edge === "right" ? boxSize.height : Math.round(nextH),
-        });
-      };
-      const onUp = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-      };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-    },
-    [boxPos.left, boxPos.top, boxSize.height, boxSize.width, getShellSize]
-  );
-
-  /** Purple — resize from right edge only. */
-  const onLabelResizeStart = useCallback(
-    (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const startX = e.clientX;
-      const startW = labelColWidth;
-      const onMove = (ev) => {
-        setLabelColWidth(Math.max(MIN_LABEL_COL, Math.round(startW + (ev.clientX - startX))));
-      };
-      const onUp = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-      };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-    },
-    [labelColWidth]
-  );
-
-  /** Green — resize from left edge only. */
-  const onNationalResizeStart = useCallback(
-    (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const startX = e.clientX;
-      const startW = nationalColWidth;
-      const onMove = (ev) => {
-        setNationalColWidth(Math.max(MIN_NATIONAL_COL, Math.round(startW - (ev.clientX - startX))));
-      };
-      const onUp = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-      };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-    },
-    [nationalColWidth]
-  );
-
-  /** State columns — any edge; all three stay equal; never grow under purple/green. */
-  const onStateResizeStart = useCallback(
-    (side, e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const startX = e.clientX;
-      const startW = stateColWidth;
-      const startSlide = stateSlide;
-      const startTrio = stateCount * startW + stateGaps;
-      const midW = midRef.current?.clientWidth ?? 0;
-
-      const onMove = (ev) => {
-        const delta = side === "left" ? startX - ev.clientX : ev.clientX - startX;
-        let nextW = Math.max(MIN_STATE_COL, Math.round(startW + delta));
-        let nextTrio = stateCount * nextW + stateGaps;
-        let nextSlide = startSlide;
-
-        if (side === "right") {
-          // Left edge stays put — stop at green box
-          const maxTrio = Math.max(0, midW - startSlide);
-          if (nextTrio > maxTrio) {
-            nextW = Math.max(
-              MIN_STATE_COL,
-              Math.floor((maxTrio - stateGaps) / Math.max(1, stateCount))
-            );
-          }
-          nextSlide = startSlide;
-        } else {
-          // Right edge stays put — stop at purple (slide >= 0) and green
-          const rightEdge = Math.min(midW, startSlide + startTrio);
-          nextSlide = rightEdge - nextTrio;
-          if (nextSlide < 0) {
-            nextSlide = 0;
-            nextW = Math.max(
-              MIN_STATE_COL,
-              Math.floor((rightEdge - stateGaps) / Math.max(1, stateCount))
-            );
-            nextTrio = stateCount * nextW + stateGaps;
-          }
-          if (nextSlide + nextTrio > midW) {
-            nextW = Math.max(
-              MIN_STATE_COL,
-              Math.floor((midW - nextSlide - stateGaps) / Math.max(1, stateCount))
-            );
-          }
-        }
-
-        setStateColWidth(nextW);
-        setStateSlide(Math.max(0, nextSlide));
-      };
-      const onUp = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-      };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-    },
-    [stateColWidth, stateSlide, stateCount, stateGaps]
-  );
-
-  /** Header grab — slide trio only; no width changes. */
-  const onStateSlideStart = useCallback(
-    (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const startX = e.clientX;
-      const startSlide = stateSlide;
-      const mid = midRef.current;
-      const maxSlide = mid ? Math.max(0, mid.clientWidth - trioWidth) : 0;
-
-      const onMove = (ev) => {
-        const next = startSlide + (ev.clientX - startX);
-        setStateSlide(Math.max(0, Math.min(maxSlide, Math.round(next))));
-      };
-      const onUp = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-      };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-    },
-    [stateSlide, trioWidth]
-  );
-
-  /** Grab near Yearly Sales heading — move the whole sales box. */
-  const onBoxMoveStart = useCallback(
-    (e) => {
-      if (e.button != null && e.button !== 0) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const startX = e.clientX;
-      const startY = e.clientY;
-      const startLeft = boxPos.left ?? 0;
-      const startTop = boxPos.top ?? 0;
-      const box = dragRef.current;
-      const boxW = boxSize.width;
-      const boxH =
-        boxSize.height != null
-          ? boxSize.height
-          : box
-            ? box.getBoundingClientRect().height
-            : MIN_HEIGHT;
-      const { w: shellW, h: shellH } = getShellSize();
-      const maxLeft = Math.max(0, shellW - boxW);
-      const maxTop = Math.max(0, shellH - boxH);
-      setIsBoxDragging(true);
-
-      const onMove = (ev) => {
-        const nextLeft = Math.max(0, Math.min(maxLeft, startLeft + (ev.clientX - startX)));
-        const nextTop = Math.max(0, Math.min(maxTop, startTop + (ev.clientY - startY)));
-        setBoxPos({ left: Math.round(nextLeft), top: Math.round(nextTop) });
-      };
-      const onUp = () => {
-        setIsBoxDragging(false);
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-      };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-    },
-    [boxPos.left, boxPos.top, boxSize.height, boxSize.width, getShellSize]
-  );
-
-  useEffect(() => {
-    const onWin = () => {
-      const pos = boxPosRef.current;
-      const size = boxSizeRef.current;
-      if (pos.left == null || pos.top == null) return;
-      const clamped = clampBoxInShell(pos.left, pos.top, size.width, size.height);
-      setBoxPos({ left: clamped.left, top: clamped.top });
-      setBoxSize({ width: clamped.width, height: clamped.height });
-    };
-    window.addEventListener("resize", onWin);
-    return () => window.removeEventListener("resize", onWin);
-  }, [clampBoxInShell]);
-
-  const handleEdge = (cursor) => ({
-    position: "absolute",
-    zIndex: 8,
-    background: "transparent",
-    cursor,
-    touchAction: "none",
-  });
 
   const ink = palette.bodyText;
   const rows = [
@@ -1369,11 +983,8 @@ export default function SalesTotalsDashboard({
     greenColor: colorScheme === COLOR_SCHEME_STREAMS ? ink : GREEN,
   };
 
-  const boxPlaced = boxPos.left != null && boxPos.top != null;
-
   return (
     <div
-      ref={shellRef}
       style={{
         width: "100%",
         minWidth: 0,
@@ -1387,59 +998,27 @@ export default function SalesTotalsDashboard({
       }}
     >
       <div
-        ref={dragRef}
         style={{
           position: "absolute",
-          left: boxPlaced ? boxPos.left : "50%",
-          top: boxPlaced ? boxPos.top : fillAvailable ? 0 : "50%",
-          transform: boxPlaced ? undefined : fillAvailable ? "translateX(-50%)" : "translate(-50%, -50%)",
+          left: boxPos.left,
+          top: boxPos.top,
           width: boxSize.width,
-          height: boxSize.height != null ? boxSize.height : "auto",
+          height: boxSize.height,
           maxWidth: "100%",
           background: FRAME,
           borderRadius: 12,
           padding: 10,
           boxSizing: "border-box",
-          zIndex: isBoxDragging ? 2 : 1,
+          zIndex: 1,
         }}
       >
-        <div
-          title="Drag to resize"
-          onPointerDown={(e) => onBoxResizeStart("left", e)}
-          style={{ ...handleEdge("ew-resize"), left: 0, top: 12, bottom: 12, width: 8 }}
-        />
-        <div
-          title="Drag to resize"
-          onPointerDown={(e) => onBoxResizeStart("right", e)}
-          style={{ ...handleEdge("ew-resize"), right: 0, top: 12, bottom: 12, width: 8 }}
-        />
-        <div
-          title="Drag to resize"
-          onPointerDown={(e) => onBoxResizeStart("bottom", e)}
-          style={{ ...handleEdge("ns-resize"), left: 12, right: 12, bottom: 0, height: 8 }}
-        />
-        <div
-          title="Drag to resize"
-          onPointerDown={(e) => onBoxResizeStart("corner", e)}
-          style={{
-            ...handleEdge("nwse-resize"),
-            right: 0,
-            bottom: 0,
-            width: 14,
-            height: 14,
-            borderRadius: 3,
-            background: "rgba(255,255,255,0.18)",
-            border: "1px solid rgba(255,255,255,0.35)",
-          }}
-        />
-
         <div
           style={{
             background: CARD,
             borderRadius: 10,
             padding: "14px 14px 12px",
             boxSizing: "border-box",
-            height: boxSize.height != null ? "100%" : "auto",
+            height: "100%",
             display: "flex",
             flexDirection: "column",
             minHeight: 0,
@@ -1447,31 +1026,24 @@ export default function SalesTotalsDashboard({
           }}
         >
           <div
-            title="Drag to move"
-            onPointerDown={onBoxMoveStart}
             style={{
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
               marginBottom: 12,
               flexShrink: 0,
-              cursor: isBoxDragging ? "grabbing" : "grab",
-              userSelect: "none",
-              touchAction: "none",
               padding: "2px 0 4px",
               gap: 12,
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-              <div style={{ fontSize: 20, fontWeight: 800, color: TEXT, pointerEvents: "none" }}>
+              <div style={{ fontSize: 20, fontWeight: 800, color: TEXT }}>
                 Yearly Sales
               </div>
               <button
                 type="button"
                 title={simpleView ? "Show full view" : "Show simplified view"}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
+                onClick={() => {
                   setSimpleView((v) => {
                     const next = !v;
                     try {
@@ -1505,9 +1077,7 @@ export default function SalesTotalsDashboard({
                     ? "Switch back to classic colours"
                     : "Try Streams-style solid colours"
                 }
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
+                onClick={() => {
                   setColorScheme((prev) => {
                     const next =
                       prev === COLOR_SCHEME_STREAMS ? COLOR_SCHEME_CLASSIC : COLOR_SCHEME_STREAMS;
@@ -1542,7 +1112,6 @@ export default function SalesTotalsDashboard({
                 fontSize: 13,
                 fontWeight: 600,
                 color: MUTED,
-                pointerEvents: "none",
               }}
             >
               {selectedYear || ""}
@@ -1653,25 +1222,10 @@ export default function SalesTotalsDashboard({
                 </div>
                 <div style={{ flex: 1 }} />
               </ColumnShell>
-              <div
-                title="Resize stream column"
-                onPointerDown={onLabelResizeStart}
-                style={{
-                  position: "absolute",
-                  right: -4,
-                  top: 0,
-                  bottom: 0,
-                  width: 8,
-                  cursor: "col-resize",
-                  zIndex: 9,
-                  touchAction: "none",
-                }}
-              />
             </div>
 
-            {/* MIDDLE — state trio slides here; widths unchanged on slide */}
+            {/* MIDDLE — state trio at fixed slide offset */}
             <div
-              ref={midRef}
               style={{
                 flex: "1 1 auto",
                 minWidth: 0,
@@ -1706,8 +1260,6 @@ export default function SalesTotalsDashboard({
                       bg={palette[key].shell}
                       header={
                         <div
-                          title="Drag to slide columns — widths stay the same"
-                          onPointerDown={onStateSlideStart}
                           style={{
                             height: HEADER_H,
                             flexShrink: 0,
@@ -1720,9 +1272,6 @@ export default function SalesTotalsDashboard({
                             fontWeight: 800,
                             letterSpacing: 0.4,
                             color: palette[key].headerColor,
-                            cursor: "grab",
-                            userSelect: "none",
-                            touchAction: "none",
                           }}
                         >
                           {key}
@@ -1867,41 +1416,12 @@ export default function SalesTotalsDashboard({
                         );
                       })()}
                     </ColumnShell>
-
-                    <div
-                      title="Resize state columns"
-                      onPointerDown={(e) => onStateResizeStart("left", e)}
-                      style={{
-                        position: "absolute",
-                        left: -4,
-                        top: 0,
-                        bottom: 0,
-                        width: 8,
-                        cursor: "col-resize",
-                        zIndex: 9,
-                        touchAction: "none",
-                      }}
-                    />
-                    <div
-                      title="Resize state columns"
-                      onPointerDown={(e) => onStateResizeStart("right", e)}
-                      style={{
-                        position: "absolute",
-                        right: -4,
-                        top: 0,
-                        bottom: 0,
-                        width: 8,
-                        cursor: "col-resize",
-                        zIndex: 9,
-                        touchAction: "none",
-                      }}
-                    />
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* GREEN — right pinned; resize from left */}
+            {/* GREEN — right pinned */}
             <div style={{ position: "relative", width: nationalColWidth, flex: "0 0 auto", minWidth: 0 }}>
               <ColumnShell
                 borderColor={palette.NATIONAL.border}
@@ -2068,20 +1588,6 @@ export default function SalesTotalsDashboard({
                   </div>
                 </div>
               </ColumnShell>
-              <div
-                title="Resize totals column"
-                onPointerDown={onNationalResizeStart}
-                style={{
-                  position: "absolute",
-                  left: -4,
-                  top: 0,
-                  bottom: 0,
-                  width: 8,
-                  cursor: "col-resize",
-                  zIndex: 9,
-                  touchAction: "none",
-                }}
-              />
             </div>
           </div>
         </div>

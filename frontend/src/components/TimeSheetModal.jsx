@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from "react";
 import ModalBackdrop from "./ModalBackdrop";
 import TimeSheetSettingsContent from "./TimeSheetSettingsContent";
+import useIsMobile from "../hooks/useIsMobile";
 import { UI, TEXT } from "../utils/uiThemeTokens";
 import { TIMESHEET_GAP } from "../utils/timesheetLayout";
 import { formatPeriodRange, getPayPeriodBounds } from "../utils/timeSheetPayCycle";
 import { fetchOpenPayCycle } from "../utils/timeSheetExport";
 
 export default function TimeSheetModal({ open, onClose }) {
+  const isMobile = useIsMobile();
   const [cycle, setCycle] = useState(null);
 
   useEffect(() => {
@@ -48,9 +50,12 @@ export default function TimeSheetModal({ open, onClose }) {
       onClick={onClose}
       style={{
         background: "rgba(0, 0, 0, 0.55)",
-        padding: "24px",
+        padding: isMobile ? "8px" : "24px",
         boxSizing: "border-box",
         overflow: "auto",
+        alignItems: isMobile ? "stretch" : undefined,
+        touchAction: isMobile ? "auto" : undefined,
+        overscrollBehavior: isMobile ? "contain" : undefined,
       }}
     >
       <div
@@ -60,17 +65,19 @@ export default function TimeSheetModal({ open, onClose }) {
         onClick={(e) => e.stopPropagation()}
         style={{
           background: UI.cardBg,
-          borderRadius: "16px",
-          padding: TIMESHEET_GAP,
-          width: "max-content",
-          maxWidth: "min(1200px, 95vw)",
+          borderRadius: isMobile ? "12px" : "16px",
+          padding: isMobile ? "12px" : TIMESHEET_GAP,
+          width: isMobile ? "100%" : "max-content",
+          maxWidth: isMobile ? "100%" : "min(1200px, 95vw)",
+          maxHeight: isMobile ? "100%" : undefined,
           boxShadow: "0 8px 32px rgba(0,0,0,0.25)",
           boxSizing: "border-box",
           display: "flex",
           flexDirection: "column",
-          gap: TIMESHEET_GAP,
+          gap: isMobile ? "12px" : TIMESHEET_GAP,
           color: TEXT.dark,
-          overflow: "visible",
+          overflow: isMobile ? "auto" : "visible",
+          margin: isMobile ? 0 : undefined,
         }}
       >
         <div
@@ -79,15 +86,17 @@ export default function TimeSheetModal({ open, onClose }) {
             flexShrink: 0,
             textAlign: "center",
             minHeight: "1.5rem",
+            paddingRight: isMobile ? "28px" : 0,
           }}
         >
           <h2
             id="timesheet-modal-title"
             style={{
               margin: 0,
-              fontSize: "1.5rem",
+              fontSize: isMobile ? "1.15rem" : "1.5rem",
               fontWeight: 600,
               color: TEXT.dark,
+              lineHeight: 1.3,
             }}
           >
             {title}

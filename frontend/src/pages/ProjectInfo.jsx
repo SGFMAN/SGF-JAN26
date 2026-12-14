@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
 import { PROJECT_STATUS_OPTIONS as STATUS_OPTIONS, isCancelledStatus } from "../utils/projectStatus";
 import { CLASSIFICATION_OPTIONS } from "../utils/classifications";
 
@@ -9,8 +10,7 @@ import { buildSavedButtonStyle } from "../utils/uiButtonStyles.js";
 import { openAuthedPdfInNewTab } from "../utils/openAuthedPdf.js";
 import { getApiHeaders, isUserAdmin } from "../utils/auth";
 import { registerProjectSaveFlush, trackProjectMutation } from "../utils/projectsListCache";
-import { useEmailSendOverlay } from "../components/EmailSendOverlay";
-import { sendCancelledJobInternalEmail } from "../utils/cancelledProjectEmail";
+import CancelledJobEmailPreview from "./CancelledJobEmailPreview";
 const MONUMENT = UI.textPrimary;
 const WHITE = UI.cardBg;
 const FIELD_OUTLINE = `1px solid ${UI.outline}`;
@@ -52,7 +52,7 @@ function isQldState(value) {
 }
 
 export default function ProjectInfo({ project, onUpdate, onRequestRenovationDuplicate, onRequestLinkRenovationDuplicate }) {
-  const { runWithEmailOverlay } = useEmailSendOverlay();
+  const navigate = useNavigate();
   const [status, setStatus] = useState(project?.status || "");
   const [street, setStreet] = useState(project?.street || "");
   const [suburb, setSuburb] = useState(project?.suburb || "");
@@ -73,6 +73,7 @@ export default function ProjectInfo({ project, onUpdate, onRequestRenovationDupl
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [cancelConfirmPrevious, setCancelConfirmPrevious] = useState("");
   const [cancelConfirmBusy, setCancelConfirmBusy] = useState(false);
+  const [cancelEmailOpen, setCancelEmailOpen] = useState(false);
   const [, setUiButtonStyleRevision] = useState(0);
 
   // Use ref to track latest values for saving
@@ -291,6 +292,11 @@ export default function ProjectInfo({ project, onUpdate, onRequestRenovationDupl
     setCancelConfirmPrevious("");
   }
 
+  function finishCancelledFlow() {
+    setCancelEmailOpen(false);
+    navigate("/menu");
+  }
+
   async function confirmCancelProject() {
     if (cancelConfirmBusy) return;
     setCancelConfirmBusy(true);
@@ -302,15 +308,9 @@ export default function ProjectInfo({ project, onUpdate, onRequestRenovationDupl
       valuesRef.current.status = "Cancelled";
       setStatus("Cancelled");
       await saveField("status", "Cancelled");
-      const result = await sendCancelledJobInternalEmail(project, {
-        apiBaseUrl: API_URL,
-        runWithEmailOverlay,
-      });
-      if (!result.ok) {
-        alert(result.error || "Failed to send cancelled-job email.");
-      }
       setCancelConfirmOpen(false);
       setCancelConfirmPrevious("");
+      setCancelEmailOpen(true);
     } finally {
       setCancelConfirmBusy(false);
     }
@@ -1067,6 +1067,13 @@ export default function ProjectInfo({ project, onUpdate, onRequestRenovationDupl
           </div>
         </div>
       )}
+      <CancelledJobEmailPreview
+        isOpen={cancelEmailOpen}
+        project={project}
+        onClose={finishCancelledFlow}
+        onSendSuccess={finishCancelledFlow}
+      />
+
       {cancelConfirmOpen &&
         createPortal(
           <div

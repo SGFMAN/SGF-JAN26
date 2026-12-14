@@ -110,6 +110,63 @@ async function replaceCancelledTokens(text, project, opts = {}) {
 }
 
 /**
+ * Build preview fields for CANCELLED JOB - Internal.
+ * @returns {Promise<{ to: string[], from: string, subject: string, htmlBody: string }>}
+ */
+export async function prepareCancelledJobInternalEmail(project, { apiBaseUrl = "" } = {}) {
+  if (!project?.id) {
+    throw new Error("Project is required.");
+  }
+
+  const [templatesResponse, settingsResponse] = await Promise.all([
+    fetch(`${apiBaseUrl}/api/email-templates`),
+    fetch(`${apiBaseUrl}/api/settings`),
+  ]);
+  if (!templatesResponse.ok) {
+    throw new Error("Failed to fetch email templates");
+  }
+  const templates = await templatesResponse.json();
+  const settings = settingsResponse.ok ? await settingsResponse.json() : {};
+
+  const template = (Array.isArray(templates) ? templates : []).find(
+    (t) =>
+      t.name &&
+      String(t.name).toLowerCase().trim() === CANCELLED_JOB_INTERNAL_TEMPLATE.toLowerCase()
+  );
+  if (!template) {
+    throw new Error(
+      `Template "${CANCELLED_JOB_INTERNAL_TEMPLATE}" not found. Create it under Settings → Email Templates → Cancelled.`
+    );
+  }
+
+  const from = resolveCancelledProjectTeamFrom(settings, project);
+  if (!from) {
+    throw new Error(
+      "No From address for the cancelled-job email. Set Settings → Email Settings → General → Cancelled Project → Email to Team — From for this project's state (VIC or QLD)."
+    );
+  }
+
+  const toAddresses = resolveCancelledProjectTeamToEmails(settings, project);
+  if (toAddresses.length === 0) {
+    throw new Error(
+      "No Team Email — To addresses. Configure Settings → Email Settings → General → Cancelled Project."
+    );
+  }
+
+  const subject = await replaceCancelledTokens(template.subject || "", project, {
+    settings,
+    apiBaseUrl,
+  });
+  const htmlBody = await replaceCancelledTokens(template.body || "", project, {
+    html: true,
+    settings,
+    apiBaseUrl,
+  });
+
+  return { to: toAddresses, from, subject, htmlBody };
+}
+
+/**
  * Prepare and send CANCELLED JOB - Internal using General → Cancelled Project From/To.
  * @returns {Promise<{ ok: true } | { ok: false, error: string }>}
  */
@@ -119,59 +176,15 @@ export async function sendCancelledJobInternalEmail(project, { apiBaseUrl = "", 
   }
 
   const send = async () => {
-    const [templatesResponse, settingsResponse] = await Promise.all([
-      fetch(`${apiBaseUrl}/api/email-templates`),
-      fetch(`${apiBaseUrl}/api/settings`),
-    ]);
-    if (!templatesResponse.ok) {
-      throw new Error("Failed to fetch email templates");
-    }
-    const templates = await templatesResponse.json();
-    const settings = settingsResponse.ok ? await settingsResponse.json() : {};
-
-    const template = (Array.isArray(templates) ? templates : []).find(
-      (t) =>
-        t.name &&
-        String(t.name).toLowerCase().trim() === CANCELLED_JOB_INTERNAL_TEMPLATE.toLowerCase()
-    );
-    if (!template) {
-      throw new Error(
-        `Template "${CANCELLED_JOB_INTERNAL_TEMPLATE}" not found. Create it under Settings → Email Templates → Cancelled.`
-      );
-    }
-
-    const from = resolveCancelledProjectTeamFrom(settings, project);
-    if (!from) {
-      throw new Error(
-        "No From address for the cancelled-job email. Set Settings → Email Settings → General → Cancelled Project → Email to Team — From for this project's state (VIC or QLD)."
-      );
-    }
-
-    const toAddresses = resolveCancelledProjectTeamToEmails(settings, project);
-    if (toAddresses.length === 0) {
-      throw new Error(
-        "No Team Email — To addresses. Configure Settings → Email Settings → General → Cancelled Project."
-      );
-    }
-
-    const subject = await replaceCancelledTokens(template.subject || "", project, {
-      settings,
-      apiBaseUrl,
-    });
-    const htmlBody = await replaceCancelledTokens(template.body || "", project, {
-      html: true,
-      settings,
-      apiBaseUrl,
-    });
-
+    const prepared = await prepareCancelledJobInternalEmail(project, { apiBaseUrl });
     const res = await fetch(`${apiBaseUrl}/api/emails/send`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        to: toAddresses,
-        from,
-        subject,
-        htmlBody,
+        to: prepared.to,
+        from: prepared.from,
+        subject: prepared.subject,
+        htmlBody: prepared.htmlBody,
         projectId: project.id,
       }),
     });

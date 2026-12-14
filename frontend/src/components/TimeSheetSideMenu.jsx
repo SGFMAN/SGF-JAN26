@@ -1,4 +1,5 @@
 import React from "react";
+import useIsMobile from "../hooks/useIsMobile";
 import { TIMESHEET_GAP } from "../utils/timesheetLayout";
 import { UI, TEXT, MENU, outlineBorder } from "../utils/uiThemeTokens";
 
@@ -66,35 +67,41 @@ function MenuGroup({ children }) {
 }
 
 export default function TimeSheetSideMenu({ onSend, onReset, sending = false }) {
+  const isMobile = useIsMobile();
+
   return (
     <aside
       className="sidebar-menu"
       style={{
         background: UI.panelBg,
-        borderRadius: "16px",
-        width: "160px",
-        minWidth: "160px",
+        borderRadius: isMobile ? "12px" : "16px",
+        width: isMobile ? "100%" : "160px",
+        minWidth: isMobile ? 0 : "160px",
         alignSelf: "stretch",
         boxShadow: "0 4px 24px rgba(0, 0, 0, 0.13)",
-        padding: TIMESHEET_GAP,
+        padding: isMobile ? "10px" : TIMESHEET_GAP,
         boxSizing: "border-box",
         flexShrink: 0,
         display: "flex",
-        flexDirection: "column",
-        gap: TIMESHEET_GAP,
+        flexDirection: isMobile ? "row" : "column",
+        gap: isMobile ? "8px" : TIMESHEET_GAP,
         border: outlineBorder,
       }}
     >
-      <MenuGroup>
-        <MenuButton onClick={onSend} disabled={sending}>
-          {sending ? "Sending..." : "Send"}
-        </MenuButton>
-      </MenuGroup>
-      <MenuGroup>
-        <MenuButton onClick={onReset} disabled={sending}>
-          Reset
-        </MenuButton>
-      </MenuGroup>
+      <div style={{ flex: isMobile ? 1 : undefined, minWidth: 0 }}>
+        <MenuGroup>
+          <MenuButton onClick={onSend} disabled={sending}>
+            {sending ? "Sending..." : "Send"}
+          </MenuButton>
+        </MenuGroup>
+      </div>
+      <div style={{ flex: isMobile ? 1 : undefined, minWidth: 0 }}>
+        <MenuGroup>
+          <MenuButton onClick={onReset} disabled={sending}>
+            Reset
+          </MenuButton>
+        </MenuGroup>
+      </div>
     </aside>
   );
 }

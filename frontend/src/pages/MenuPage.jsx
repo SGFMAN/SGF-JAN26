@@ -1,7 +1,12 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import salesImage from "../images/Sales.png";
 import designImage from "../images/Design.png";
 import constructionImage from "../images/construciton.png";
+import useIsMobile from "../hooks/useIsMobile";
+import TimeSheetModal from "../components/TimeSheetModal";
+import { prefetchConstructionProjectsForTimeSheet } from "../utils/timeSheetProjects";
+import { MENU, UI } from "../utils/uiThemeTokens";
 
 const TILES = [
   { key: "sales", label: "Sales", src: salesImage, to: "/menu/sales" },
@@ -10,6 +15,53 @@ const TILES = [
 ];
 
 export default function MenuPage() {
+  const isMobile = useIsMobile();
+  const [timeSheetOpen, setTimeSheetOpen] = useState(false);
+
+  if (isMobile) {
+    return (
+      <>
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: UI.pageBg,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "24px",
+            boxSizing: "border-box",
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              prefetchConstructionProjectsForTimeSheet().then(() => {
+                setTimeSheetOpen(true);
+              });
+            }}
+            style={{
+              width: "min(320px, 100%)",
+              minHeight: "56px",
+              padding: "16px 24px",
+              border: "none",
+              borderRadius: "12px",
+              background: MENU.purpleLight,
+              color: MENU.activeText,
+              fontSize: "1.25rem",
+              fontWeight: 600,
+              letterSpacing: "0.4px",
+              cursor: "pointer",
+            }}
+          >
+            Time Sheet
+          </button>
+        </div>
+        <TimeSheetModal open={timeSheetOpen} onClose={() => setTimeSheetOpen(false)} />
+      </>
+    );
+  }
+
   return (
     <div
       style={{

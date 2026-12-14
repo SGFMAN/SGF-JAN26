@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { getLoggedInUserId } from "../utils/auth";
 import TimeSheetFourColumns from "../pages/timeSheet/TimeSheetFourColumns";
 import TimeSheetSideMenu from "./TimeSheetSideMenu";
+import useIsMobile from "../hooks/useIsMobile";
 import { getPayPeriodDays } from "../utils/timeSheetPayCycle";
 import { TIMESHEET_GAP } from "../utils/timesheetLayout";
 import { saveTimesheetToServer } from "../utils/timeSheetExport";
@@ -12,6 +13,7 @@ import { UI, TEXT, outlineBorder } from "../utils/uiThemeTokens";
 const SENT_MODAL_Z = 21000;
 
 export default function TimeSheetSettingsContent({ cycle }) {
+  const isMobile = useIsMobile();
   const loggedInUserId = getLoggedInUserId() || "";
   const [resetSignal, setResetSignal] = useState(0);
   const [sending, setSending] = useState(false);
@@ -64,12 +66,22 @@ export default function TimeSheetSettingsContent({ cycle }) {
     <div
       style={{
         display: "flex",
-        flexDirection: "row",
-        gap: TIMESHEET_GAP,
-        alignItems: "stretch",
+        flexDirection: isMobile ? "column" : "row",
+        gap: isMobile ? "12px" : TIMESHEET_GAP,
+        alignItems: isMobile ? "stretch" : "stretch",
+        minWidth: 0,
+        width: isMobile ? "100%" : undefined,
       }}
     >
       <TimeSheetSideMenu onSend={handleSend} onReset={handleReset} sending={sending} />
+      <div
+        style={{
+          minWidth: 0,
+          width: isMobile ? "100%" : undefined,
+          overflowX: isMobile ? "auto" : undefined,
+          WebkitOverflowScrolling: isMobile ? "touch" : undefined,
+        }}
+      >
       <TimeSheetFourColumns
         users={[]}
         selectedUserId={loggedInUserId}
@@ -83,6 +95,7 @@ export default function TimeSheetSettingsContent({ cycle }) {
         resetSignal={resetSignal}
         exportDayEntriesRef={dayEntriesRef}
       />
+      </div>
       {showSentModal
         ? createPortal(
             <div

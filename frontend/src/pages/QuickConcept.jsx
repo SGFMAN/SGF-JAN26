@@ -649,7 +649,8 @@ function armedBenchWallAt(raw, layout, innerMetres, rooms) {
     const px = roomToPx(r, layout);
     return (
       hitRoomHandle(px, raw, hs) ||
-      (roomKind(r) === "kitchen" && hitKitchenLayoutHandle(px, raw, hs)) ||
+      ((roomKind(r) === "kitchen" || roomKind(r) === "customRoom") &&
+        hitKitchenLayoutHandle(px, raw, hs)) ||
       hitCouchOptions(r, layout, raw) ||
       hitMealsOptions(r, layout, raw)
     );
@@ -2409,78 +2410,84 @@ function drawExportRoomFixtures(ctx, room, layout, bw, innerMetres, walls) {
     }
     return;
   }
-  const { bed, pillows, duvet, runner, fold, nightstands } = bedLayout(room, innerMetres);
-  const b = mRectToPx(bed, layout);
-  const rad = Math.max(2, layout.scale * 0.04);
-  if (!bw) {
-    for (const ns of nightstands || []) {
-      const p = mRectToPx(ns, layout);
-      const cx = p.x + p.w / 2;
-      const cy = p.y + p.h / 2;
-      const lr = Math.min(p.w, p.h) * 0.28;
+  const office = kind === "office";
+  const isCustom = kind === "customRoom";
+  const includeBed = !office && (!isCustom || Boolean(room?.customIncludeBed));
+  const includeRobe = !office && (!isCustom || Boolean(room?.customIncludeRobe));
+  if (includeBed) {
+    const { bed, pillows, duvet, runner, fold, nightstands } = bedLayout(room, innerMetres);
+    const b = mRectToPx(bed, layout);
+    const rad = Math.max(2, layout.scale * 0.04);
+    if (!bw) {
+      for (const ns of nightstands || []) {
+        const p = mRectToPx(ns, layout);
+        const cx = p.x + p.w / 2;
+        const cy = p.y + p.h / 2;
+        const lr = Math.min(p.w, p.h) * 0.28;
+        ctx.fillStyle = PLAN_WOOD;
+        ctx.strokeStyle = PLAN_WOOD_EDGE;
+        drawCanvasRoundRect(ctx, p.x, p.y, p.w, p.h, Math.max(1.5, layout.scale * 0.03));
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, cy, lr, 0, Math.PI * 2);
+        ctx.fillStyle = PLAN_LAMP;
+        ctx.strokeStyle = PLAN_WOOD_DARK;
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.fillStyle = PLAN_WOOD;
       ctx.strokeStyle = PLAN_WOOD_EDGE;
-      drawCanvasRoundRect(ctx, p.x, p.y, p.w, p.h, Math.max(1.5, layout.scale * 0.03));
+      ctx.lineWidth = 1.2;
+      drawCanvasRoundRect(ctx, b.x, b.y, b.w, b.h, rad);
       ctx.fill();
       ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(cx, cy, lr, 0, Math.PI * 2);
-      ctx.fillStyle = PLAN_LAMP;
-      ctx.strokeStyle = PLAN_WOOD_DARK;
-      ctx.fill();
+      if (duvet) {
+        const d = mRectToPx(duvet, layout);
+        ctx.fillStyle = PLAN_LINEN;
+        ctx.strokeStyle = PLAN_LINEN_EDGE;
+        ctx.lineWidth = 1;
+        drawCanvasRoundRect(ctx, d.x, d.y, d.w, d.h, Math.max(2, layout.scale * 0.05));
+        ctx.fill();
+        ctx.stroke();
+      }
+      if (fold) {
+        const f = mRectToPx(fold, layout);
+        ctx.fillStyle = PLAN_LINEN_EDGE;
+        ctx.fillRect(f.x, f.y, f.w, f.h);
+      }
+      if (runner) {
+        const rn = mRectToPx(runner, layout);
+        ctx.fillStyle = PLAN_RUNNER;
+        ctx.strokeStyle = PLAN_WOOD_DARK;
+        ctx.beginPath();
+        ctx.rect(rn.x, rn.y, rn.w, rn.h);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#fbfaf6";
+      ctx.strokeStyle = "#c5bfb4";
+      for (const pillow of pillows || []) {
+        const p = mRectToPx(pillow, layout);
+        drawCanvasRoundRect(ctx, p.x, p.y, p.w, p.h, rad * 0.8);
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else {
+      ctx.lineWidth = 1.1;
+      ctx.fillStyle = "transparent";
+      ctx.strokeStyle = "#111";
+      drawCanvasRoundRect(ctx, b.x, b.y, b.w, b.h, rad);
       ctx.stroke();
-    }
-    ctx.fillStyle = PLAN_WOOD;
-    ctx.strokeStyle = PLAN_WOOD_EDGE;
-    ctx.lineWidth = 1.2;
-    drawCanvasRoundRect(ctx, b.x, b.y, b.w, b.h, rad);
-    ctx.fill();
-    ctx.stroke();
-    if (duvet) {
-      const d = mRectToPx(duvet, layout);
-      ctx.fillStyle = PLAN_LINEN;
-      ctx.strokeStyle = PLAN_LINEN_EDGE;
-      ctx.lineWidth = 1;
-      drawCanvasRoundRect(ctx, d.x, d.y, d.w, d.h, Math.max(2, layout.scale * 0.05));
-      ctx.fill();
-      ctx.stroke();
-    }
-    if (fold) {
-      const f = mRectToPx(fold, layout);
-      ctx.fillStyle = PLAN_LINEN_EDGE;
-      ctx.fillRect(f.x, f.y, f.w, f.h);
-    }
-    if (runner) {
-      const rn = mRectToPx(runner, layout);
-      ctx.fillStyle = PLAN_RUNNER;
-      ctx.strokeStyle = PLAN_WOOD_DARK;
-      ctx.beginPath();
-      ctx.rect(rn.x, rn.y, rn.w, rn.h);
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.fillStyle = "#fbfaf6";
-    ctx.strokeStyle = "#c5bfb4";
-    for (const pillow of pillows || []) {
-      const p = mRectToPx(pillow, layout);
-      drawCanvasRoundRect(ctx, p.x, p.y, p.w, p.h, rad * 0.8);
-      ctx.fill();
-      ctx.stroke();
-    }
-  } else {
-    ctx.lineWidth = 1.1;
-    ctx.fillStyle = "transparent";
-    ctx.strokeStyle = "#111";
-    drawCanvasRoundRect(ctx, b.x, b.y, b.w, b.h, rad);
-    ctx.stroke();
-    for (const pillow of pillows || []) {
-      const p = mRectToPx(pillow, layout);
-      drawCanvasRoundRect(ctx, p.x, p.y, p.w, p.h, rad * 0.8);
-      ctx.stroke();
+      for (const pillow of pillows || []) {
+        const p = mRectToPx(pillow, layout);
+        drawCanvasRoundRect(ctx, p.x, p.y, p.w, p.h, rad * 0.8);
+        ctx.stroke();
+      }
     }
   }
   const geom = bedroomDoorAndRobe(room, innerMetres);
-  if (geom) drawBedroomDoorRobe(ctx, geom, layout, bw, { includeRobe: !geom.hidden });
+  if (geom) drawBedroomDoorRobe(ctx, geom, layout, bw, { includeRobe: includeRobe && !geom.hidden });
 }
 
 function drawPlanWindows(ctx, rooms, layout, innerMetres, bw) {
@@ -2806,7 +2813,7 @@ function dimSpanNamer(side, foot, inner, rooms) {
       const across = from + dir * d;
       const p = horizontal ? { x: mid, y: across } : { x: across, y: mid };
       const room = (rooms || []).find((r) => pointInRoom(p, r));
-      if (room) return roomKindLabel(roomKind(room));
+      if (room) return roomDisplayLabel(room);
       if (inner?.length && pointInPolygon(p, inner)) return "Living";
     }
     return null;
@@ -3045,7 +3052,7 @@ function buildDesignExportCanvas(layout, rooms, options = {}) {
         ctx.fillStyle = colors.fill;
         ctx.fillRect(r.x, r.y, r.w, r.h);
         drawBathroomTiles(ctx, room, layout);
-      } else if (kind === "bedroom") {
+      } else if (kind === "bedroom" || kind === "office") {
         drawCarpetFloor(ctx, room, layout);
       } else if (kind === "porch") {
         // Deck parts are drawn with the porch fixtures.
@@ -3115,10 +3122,10 @@ function buildDesignExportCanvas(layout, rooms, options = {}) {
     const x = r.x + r.w / 2;
     const y = r.y + r.h / 2;
     if (hasCustomBench(room)) {
-      drawHaloText(ctx, roomKindLabel(roomKind(room)), x, y, labelColor, halo);
+      drawHaloText(ctx, roomDisplayLabel(room), x, y, labelColor, halo);
       continue;
     }
-    drawHaloText(ctx, roomKindLabel(roomKind(room)), x, y - 8, labelColor, halo);
+    drawHaloText(ctx, roomDisplayLabel(room), x, y - 8, labelColor, halo);
     drawHaloText(ctx, formatRoomDims(room.w, room.h), x, y + 8, labelColor, halo);
   }
 
@@ -4271,6 +4278,166 @@ function ConfirmModal({ title, message, confirmLabel = "Delete", onConfirm, onCa
   );
 }
 
+function emptyCustomRoomDraft() {
+  return {
+    name: "",
+    includeBed: false,
+    includeRobe: false,
+    includeShower: false,
+    includeToilet: false,
+    includeVanity: false,
+    includeKitchenBench: false,
+  };
+}
+
+function draftFromCustomRoom(room) {
+  return {
+    name: String(room?.customRoomName || "").trim(),
+    includeBed: Boolean(room?.customIncludeBed),
+    includeRobe: Boolean(room?.customIncludeRobe),
+    includeShower: Boolean(room?.customIncludeShower),
+    includeToilet: Boolean(room?.customIncludeToilet),
+    includeVanity: Boolean(room?.customIncludeVanity),
+    includeKitchenBench: Boolean(room?.customIncludeKitchenBench),
+  };
+}
+
+function CustomRoomModal({
+  draft,
+  onDraftChange,
+  onConfirm,
+  onCancel,
+  confirmDisabled,
+  title = "Add Custom Room",
+  confirmLabel = "Add Room",
+}) {
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onCancel();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (!confirmDisabled) onConfirm();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onCancel, onConfirm, confirmDisabled]);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="qc-custom-room-title"
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 10100,
+        background: "rgba(0,0,0,0.45)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "20px",
+        boxSizing: "border-box",
+      }}
+    >
+      <div
+        style={{
+          width: "min(420px, calc(100vw - 40px))",
+          background: "#ffffff",
+          borderRadius: "16px",
+          border: `1px solid ${EXPLORER_BORDER}`,
+          boxShadow: "0 12px 40px rgba(0,0,0,0.28)",
+          padding: "20px 22px 16px",
+          boxSizing: "border-box",
+        }}
+      >
+        <h2
+          id="qc-custom-room-title"
+          style={{ margin: "0 0 10px", fontSize: "1.15rem", fontWeight: 700, color: MONUMENT }}
+        >
+          {title}
+        </h2>
+
+        <label style={{ display: "block", fontSize: "0.9rem", fontWeight: 700, color: "#444", marginBottom: 6 }}>
+          Room name
+        </label>
+        <input
+          value={draft?.name || ""}
+          onChange={(e) => onDraftChange({ name: e.target.value })}
+          placeholder="e.g. Office / Studio"
+          style={{
+            width: "100%",
+            boxSizing: "border-box",
+            padding: "10px 12px",
+            borderRadius: 10,
+            border: `1px solid ${EXPLORER_BORDER}`,
+            outline: "none",
+            marginBottom: 14,
+            fontSize: "0.95rem",
+          }}
+        />
+
+        <div style={{ fontSize: "0.9rem", fontWeight: 700, color: "#444", marginBottom: 10 }}>Include:</div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 8, marginBottom: 14 }}>
+          {[
+            ["includeBed", "Bed"],
+            ["includeRobe", "Robe"],
+            ["includeShower", "Shower"],
+            ["includeToilet", "Toilet"],
+            ["includeVanity", "Vanity"],
+            ["includeKitchenBench", "Kitchen Bench (with all items)"],
+          ].map(([key, label]) => (
+            <label
+              key={key}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                cursor: "pointer",
+                userSelect: "none",
+                fontSize: "0.95rem",
+                fontWeight: 600,
+                color: "#333",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={Boolean(draft?.[key])}
+                onChange={(e) => onDraftChange({ [key]: e.target.checked })}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+          <button type="button" onClick={onCancel} style={toolbarButtonStyle(true)} autoFocus>
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={confirmDisabled}
+            style={{
+              ...toolbarButtonStyle(!confirmDisabled),
+              background: !confirmDisabled ? MONUMENT : "#d9d9d9",
+              border: `1px solid ${MONUMENT}`,
+              color: !confirmDisabled ? WHITE : "#6b6b6b",
+              cursor: confirmDisabled ? "not-allowed" : "pointer",
+            }}
+          >
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Design3DModal({ layout, rooms, walkRoute = null, onClose }) {
   const walkRef = useRef(null);
   const flyByRef = useRef(null);
@@ -5251,14 +5418,6 @@ function bedsideClampKey(room, frame) {
   if (which === "left") return startIsLeft ? "start" : "end";
   return startIsLeft ? "end" : "start";
 }
-
-function robeStyleOf(room) {
-  return room?.robeStyle === "none" ? "none" : "robe";
-}
-
-function robeOptionLabel(room) {
-  return robeStyleOf(room) === "none" ? "No robe" : "Robe";
-}
 const SHOWER_LONG_M = 1.8;
 const SHOWER_SHORT_M = 0.9;
 const SHOWER_LEN_MIN_M = 0.9;
@@ -5413,7 +5572,14 @@ function roomKind(room) {
   if (room?.kind === "porch") return "porch";
   if (room?.kind === "living") return "living";
   if (room?.kind === "meals") return "meals";
+  if (room?.kind === "office") return "office";
+  if (room?.kind === "customRoom") return "customRoom";
   return "bedroom";
+}
+
+function isBedroomLike(room) {
+  const kind = roomKind(room);
+  return kind === "bedroom" || kind === "office" || kind === "customRoom";
 }
 
 function isLaundry(room) {
@@ -5630,11 +5796,18 @@ function walledRooms(rooms) {
 
 function isBathLike(room) {
   const kind = roomKind(room);
-  return kind === "bathroom" || kind === "powder";
+  if (kind === "bathroom" || kind === "powder") return true;
+  if (kind === "customRoom") {
+    return Boolean(room?.customIncludeShower || room?.customIncludeToilet || room?.customIncludeVanity);
+  }
+  return false;
 }
 
 function bathroomHasShower(room) {
-  return roomKind(room) === "bathroom";
+  const kind = roomKind(room);
+  if (kind === "bathroom") return true;
+  if (kind === "customRoom") return Boolean(room?.customIncludeShower);
+  return false;
 }
 
 function showerLenLimits(span) {
@@ -5733,11 +5906,29 @@ function roomKindLabel(kind) {
   if (kind === "porch") return "Porch";
   if (kind === "living") return "Living Room";
   if (kind === "meals") return "Meals Area";
+  if (kind === "office") return "Office";
+  if (kind === "customRoom") return "Custom Room";
   return "Bedroom";
+}
+
+function roomDisplayLabel(room) {
+  const kind = roomKind(room);
+  if (kind === "customRoom") {
+    const name = String(room?.customRoomName || "").trim();
+    return name || "Custom Room";
+  }
+  return roomKindLabel(kind);
 }
 
 function roomColors(room) {
   const kind = roomKind(room);
+  if (kind === "customRoom") {
+    const isKitchen = Boolean(room?.customIncludeKitchenBench);
+    const isBath = Boolean(room?.customIncludeShower || room?.customIncludeToilet || room?.customIncludeVanity);
+    if (isKitchen) return { stroke: ROOM_KITCHEN, fill: HYBRID_PLANKS[1] };
+    if (isBath) return { stroke: ROOM_PURPLE, fill: BATH_TILE };
+    return { stroke: ROOM_BLUE, fill: CARPET_BASE };
+  }
   if (kind === "living") return { stroke: ROOM_LIVING, fill: "none" };
   if (kind === "meals") return { stroke: PLAN_WOOD_EDGE, fill: "none" };
   if (kind === "bathroom") return { stroke: ROOM_PURPLE, fill: BATH_TILE };
@@ -6404,7 +6595,15 @@ const WALL_MIN_LEN_M = 0.05;
 
 function roomNeedsPartitionWalls(room) {
   const kind = roomKind(room);
-  return kind === "bedroom" || kind === "bathroom" || kind === "powder" || kind === "laundry" || kind === "laundryRoom";
+  return (
+    kind === "bedroom" ||
+    kind === "office" ||
+    kind === "customRoom" ||
+    kind === "bathroom" ||
+    kind === "powder" ||
+    kind === "laundry" ||
+    kind === "laundryRoom"
+  );
 }
 
 function almostEqualM(a, b, tol = WALL_COLINEAR_M) {
@@ -6760,7 +6959,6 @@ function controlHint(hover) {
   if (type === "bed") return "Drag bed";
   if (type === "bed-options") return hover.optionLabel || "Bed options";
   if (type === "robe") return "Drag robe";
-  if (type === "robe-options") return hover.optionLabel || "Robe options";
   if (type === "robe-resize") return "Resize robe";
   if (type === "room-delete") return "Delete";
   if (type === "couch-options") return "Couch options";
@@ -6786,6 +6984,7 @@ function controlHint(hover) {
   if (type === "laundry-wm") return "Drag washing machine";
   if (type === "laundry-sink") return "Drag sink";
   if (type === "kitchen-layout") return "Kitchen layout";
+  if (type === "custom-room-options") return "Edit custom room";
   if (type === "kitchen-custom") return "Click a wall, then drag along it to draw the bench";
   if (type === "kitchen-run") return "Resize length";
   if (type === "cook") return "Drag cooktop";
@@ -7551,7 +7750,15 @@ function roomDoorSideIsExternal(room, side, innerMetres) {
 
 function roomDoorSwing(room, innerMetres) {
   const kind = roomKind(room);
-  if (!room || (kind !== "bedroom" && kind !== "bathroom" && kind !== "powder" && kind !== "laundryRoom")) {
+  if (
+    !room ||
+    (kind !== "bedroom" &&
+      kind !== "office" &&
+      kind !== "customRoom" &&
+      kind !== "bathroom" &&
+      kind !== "powder" &&
+      kind !== "laundryRoom")
+  ) {
     return null;
   }
   const doorSide = roomDoorSide(room, innerMetres);
@@ -8272,6 +8479,7 @@ function vanityAlongRange(room, frame, length) {
 
 function bathroomVanity(room, innerMetres) {
   if (!room || !isBathLike(room)) return null;
+  if (roomKind(room) === "customRoom" && !room?.customIncludeVanity) return null;
   const def = defaultVanityPlacement(room, roomDoorSide(room, innerMetres));
   const stored = room?.vanitySide;
   const vanitySide =
@@ -8422,6 +8630,7 @@ function defaultToiletPlacement(room) {
 
 function bathroomToilet(room) {
   if (!room || !isBathLike(room)) return null;
+  if (roomKind(room) === "customRoom" && !room?.customIncludeToilet) return null;
   const def = defaultToiletPlacement(room);
   const stored = room?.toiletSide;
   const toiletSide =
@@ -8491,9 +8700,9 @@ function bathroomToilet(room) {
   };
 }
 
-/** Door swing + 600mm robe for a bedroom, in world metres. */
+/** Door swing + 600mm robe for a bedroom (office: door only), in world metres. */
 function bedroomDoorAndRobe(room, innerMetres) {
-  if (!room || roomKind(room) !== "bedroom") return null;
+  if (!room || !isBedroomLike(room)) return null;
   const door = roomDoorSwing(room, innerMetres);
   if (!door) return null;
   const robeDef = defaultRobePlacement(room, door.doorSide);
@@ -8558,7 +8767,7 @@ function bedroomDoorAndRobe(room, innerMetres) {
     robeAlongM,
     robeWallLen,
     robeGrab: rectCenter(robeRect),
-    hidden: robeStyleOf(room) === "none",
+    hidden: roomKind(room) === "office",
     ...robeTextSpots(robeRect, robeSide === "left" || robeSide === "right", robeInward),
   };
 }
@@ -8666,19 +8875,6 @@ function cycleBedStyle(room) {
   };
 }
 
-function cycleRobeStyle(room, innerMetres) {
-  const geom = bedroomDoorAndRobe(room, innerMetres);
-  const next = robeStyleOf(room) === "none" ? "robe" : "none";
-  const pinned = geom
-    ? {
-        robeSide: geom.robeSide,
-        robeAlong: snapPlanMm(geom.robeAlongM),
-        robeWidth: snapPlanMm(geom.robeWidth),
-      }
-    : {};
-  return { ...room, ...pinned, robeStyle: next };
-}
-
 /** Settings icon sits at the foot of the bed, clear of the move handle. */
 function bedOptionsHandlePx(geom, layout) {
   if (!geom?.bed || !geom.inward) return null;
@@ -8711,43 +8907,61 @@ function robeOptionsHandlePx(geom, layout) {
 }
 
 function hitBedroomFixtureHandle(room, layout, raw, innerMetres) {
+  const kind = roomKind(room);
+  const office = kind === "office";
+  const isCustom = kind === "customRoom";
+  const includeBed = !office && (!isCustom || Boolean(room?.customIncludeBed));
+  const includeRobe = !office && (!isCustom || Boolean(room?.customIncludeRobe));
+
   const geom = bedroomDoorAndRobe(room, innerMetres);
-  const bedGeom = bedroomBed(room);
   const options = hitDoorOptionsHandle(geom, layout, raw);
   if (options) return options;
   const flip = hitDoorFlipHandle(geom, layout, raw);
   if (flip) return flip;
-  const bedOptions = bedOptionsHandlePx(bedGeom, layout);
-  if (
-    bedOptions &&
-    Math.hypot(raw.x - bedOptions.cx, raw.y - bedOptions.cy) <= bedOptions.size / 2 + 3
-  ) {
-    return { type: "bed-options", kind: "rotate", optionLabel: bedOptionLabel(room) };
+
+  if (includeBed || includeRobe) {
+    const bedGeom = includeBed ? bedroomBed(room) : null;
+    const bedOptions = bedGeom ? bedOptionsHandlePx(bedGeom, layout) : null;
+    if (
+      bedOptions &&
+      Math.hypot(raw.x - bedOptions.cx, raw.y - bedOptions.cy) <= bedOptions.size / 2 + 3
+    ) {
+      return { type: "bed-options", kind: "rotate", optionLabel: bedOptionLabel(room) };
+    }
+
+    if (includeRobe) {
+      const resize = hitBedroomRobeResizeHandle(geom, layout, raw);
+      if (resize) return resize;
+      if (geom?.robeRect && hitLayoutRect(geom.robeRect, layout, raw, 2)) {
+        return { type: "robe", kind: "move" };
+      }
+    }
+
+    const bedBits = includeBed ? bedLayout(room, innerMetres) : null;
+    const bed = bedBits?.bed;
+    const nightstands = bedBits?.nightstands || [];
+    const group = bedBits?.group;
+
+    if (includeBed) {
+      if (hitLayoutRect(bed, layout, raw, 4)) return { type: "bed", kind: "move" };
+      if ((nightstands || []).some((ns) => hitLayoutRect(ns, layout, raw, 2))) {
+        return { type: "bed", kind: "move" };
+      }
+    }
+
+    const hs = fixtureGrabPx(layout);
+    const candidates = [geom ? { type: "door", px: mPointToPx(geom.doorGrab, layout) } : null];
+    if (includeRobe) {
+      candidates.push(geom ? { type: "robe", px: mPointToPx(geom.robeGrab, layout) } : null);
+    }
+    if (includeBed && (group || bed)) {
+      candidates.push({ type: "bed", px: mPointToPx(rectCenter(group || bed), layout) });
+    }
+    return pickClosestGrab(raw, hs, candidates);
   }
-  const robeOptions = robeOptionsHandlePx(geom, layout);
-  if (
-    robeOptions &&
-    Math.hypot(raw.x - robeOptions.cx, raw.y - robeOptions.cy) <= robeOptions.size / 2 + 3
-  ) {
-    return { type: "robe-options", kind: "rotate", optionLabel: robeOptionLabel(room) };
-  }
-  const resize = geom?.hidden ? null : hitBedroomRobeResizeHandle(geom, layout, raw);
-  if (resize) return resize;
-  const { bed, nightstands, group } = bedLayout(room, innerMetres);
-  if (geom?.robeRect && hitLayoutRect(geom.robeRect, layout, raw, 2)) {
-    return { type: "robe", kind: "move" };
-  }
-  if (hitLayoutRect(bed, layout, raw, 4)) return { type: "bed", kind: "move" };
-  if ((nightstands || []).some((ns) => hitLayoutRect(ns, layout, raw, 2))) {
-    return { type: "bed", kind: "move" };
-  }
+
   const hs = fixtureGrabPx(layout);
-  const grabTarget = group || bed;
-  return pickClosestGrab(raw, hs, [
-    geom ? { type: "door", px: mPointToPx(geom.doorGrab, layout) } : null,
-    geom ? { type: "robe", px: mPointToPx(geom.robeGrab, layout) } : null,
-    { type: "bed", px: mPointToPx(rectCenter(grabTarget), layout) },
-  ]);
+  return pickClosestGrab(raw, hs, [geom ? { type: "door", px: mPointToPx(geom.doorGrab, layout) } : null]);
 }
 
 function wmLabelPx(wmPx) {
@@ -8896,15 +9110,26 @@ function hasBedroomSide(side) {
 
 /** Save the current robe and bed so dragging another fixture cannot recompute them. */
 function pinBedroomFixtures(room, innerMetres) {
-  if (!room || roomKind(room) !== "bedroom") return room;
+  if (!room || !isBedroomLike(room)) return room;
   let next = room;
-  if (!hasBedroomSide(room.robeSide) || !Number.isFinite(Number(room.robeAlong))) {
-    const geom = bedroomDoorAndRobe(room, innerMetres);
-    if (geom) next = { ...next, robeSide: geom.robeSide, robeAlong: snapPlanMm(geom.robeAlongM) };
-  }
-  if (!hasBedroomSide(room.bedSide) || !Number.isFinite(Number(room.bedAlong))) {
-    const bed = bedroomBed(room);
-    next = { ...next, bedSide: bed.bedSide, bedAlong: snapPlanMm(bed.alongM) };
+  const kind = roomKind(room);
+  const includeBed = kind === "bedroom" ? true : kind === "customRoom" ? Boolean(room?.customIncludeBed) : false;
+  const includeRobe = kind === "bedroom" ? true : kind === "customRoom" ? Boolean(room?.customIncludeRobe) : false;
+  if (kind === "bedroom" || kind === "customRoom") {
+    if (
+      includeRobe &&
+      (!hasBedroomSide(room.robeSide) || !Number.isFinite(Number(room.robeAlong)))
+    ) {
+      const geom = bedroomDoorAndRobe(room, innerMetres);
+      if (geom) next = { ...next, robeSide: geom.robeSide, robeAlong: snapPlanMm(geom.robeAlongM) };
+    }
+    if (
+      includeBed &&
+      (!hasBedroomSide(room.bedSide) || !Number.isFinite(Number(room.bedAlong)))
+    ) {
+      const bed = bedroomBed(room);
+      if (bed) next = { ...next, bedSide: bed.bedSide, bedAlong: snapPlanMm(bed.alongM) };
+    }
   }
   return next;
 }
@@ -10469,46 +10694,62 @@ function rotateRoom90(room, innerMetres) {
   const next = { ...room, rot, x: cx - w / 2, y: cy - h / 2, w, h };
   if (kind === "porch") next.layoutLongIsX = next.w >= next.h;
   else next.layoutLongIsX = roomLayoutLongIsX(room);
-  if (kind === "bedroom") {
+  const includeRobe = kind === "customRoom" ? Boolean(room?.customIncludeRobe) : kind === "bedroom";
+  const includeBed = kind === "customRoom" ? Boolean(room?.customIncludeBed) : kind === "bedroom";
+  const includeShower = kind === "customRoom" ? Boolean(room?.customIncludeShower) : kind === "bathroom";
+  const includeVanity = kind === "customRoom" ? Boolean(room?.customIncludeVanity) : kind === "bathroom" || kind === "powder";
+  const includeToilet = kind === "customRoom" ? Boolean(room?.customIncludeToilet) : kind === "bathroom" || kind === "powder";
+
+  if (kind === "bedroom" || kind === "office" || kind === "customRoom") {
     next.doorSide = rotateDoorSide(roomDoorSide(room, innerMetres));
-    if (
-      room.robeSide === "top" ||
-      room.robeSide === "right" ||
-      room.robeSide === "bottom" ||
-      room.robeSide === "left"
-    ) {
-      next.robeSide = rotateDoorSide(room.robeSide);
+    if (kind === "bedroom" || (kind === "customRoom" && includeRobe)) {
+      if (
+        room.robeSide === "top" ||
+        room.robeSide === "right" ||
+        room.robeSide === "bottom" ||
+        room.robeSide === "left"
+      ) {
+        next.robeSide = rotateDoorSide(room.robeSide);
+      }
     }
-    if (
-      room.bedSide === "top" ||
-      room.bedSide === "right" ||
-      room.bedSide === "bottom" ||
-      room.bedSide === "left"
-    ) {
-      next.bedSide = rotateDoorSide(room.bedSide);
+    if (kind === "bedroom" || (kind === "customRoom" && includeBed)) {
+      if (
+        room.bedSide === "top" ||
+        room.bedSide === "right" ||
+        room.bedSide === "bottom" ||
+        room.bedSide === "left"
+      ) {
+        next.bedSide = rotateDoorSide(room.bedSide);
+      }
     }
-  } else if (kind === "bathroom" || kind === "powder") {
+  }
+
+  if (kind === "bathroom" || kind === "powder" || kind === "customRoom") {
     next.doorSide = rotateDoorSide(roomDoorSide(room, innerMetres));
-    if (
-      room.vanitySide === "top" ||
-      room.vanitySide === "right" ||
-      room.vanitySide === "bottom" ||
-      room.vanitySide === "left"
-    ) {
-      next.vanitySide = rotateDoorSide(room.vanitySide);
+    if (kind !== "customRoom" || includeVanity) {
+      if (
+        room.vanitySide === "top" ||
+        room.vanitySide === "right" ||
+        room.vanitySide === "bottom" ||
+        room.vanitySide === "left"
+      ) {
+        next.vanitySide = rotateDoorSide(room.vanitySide);
+      }
     }
-    if (
-      room.toiletSide === "top" ||
-      room.toiletSide === "right" ||
-      room.toiletSide === "bottom" ||
-      room.toiletSide === "left"
-    ) {
-      next.toiletSide = rotateDoorSide(room.toiletSide);
+    if (kind !== "customRoom" || includeToilet) {
+      if (
+        room.toiletSide === "top" ||
+        room.toiletSide === "right" ||
+        room.toiletSide === "bottom" ||
+        room.toiletSide === "left"
+      ) {
+        next.toiletSide = rotateDoorSide(room.toiletSide);
+      }
     }
-    if (kind === "bathroom") {
+    if (kind === "bathroom" || (kind === "customRoom" && includeShower)) {
       const { shower } = bathroomFixtures(room);
       if (shower) Object.assign(next, rotateShowerScreenFields(room, shower.h));
-      if (Number.isFinite(Number(room.showerX)) && Number.isFinite(Number(room.showerY))) {
+      if (shower && Number.isFinite(Number(room.showerX)) && Number.isFinite(Number(room.showerY))) {
         const rotated = rotateLocalRect90(
           { x: shower.x - room.x, y: shower.y - room.y, w: shower.w, h: shower.h },
           room.w,
@@ -10523,7 +10764,9 @@ function rotateRoom90(room, innerMetres) {
         next.showerLongIsX = next.showerRot % 2 === 0;
       }
     }
-  } else if (kind === "laundryRoom") {
+  }
+
+  if (kind === "laundryRoom") {
     next.doorSide = rotateDoorSide(roomDoorSide(room, innerMetres));
     if (hasBedroomSide(room.benchSide)) next.benchSide = rotateDoorSide(room.benchSide);
   }
@@ -11086,13 +11329,26 @@ function PlanWoodRobe({ geom, layout }) {
 }
 
 function BedroomFixtures({ room, layout, innerMetres, showHandles = false }) {
-  const { bed, pillows, duvet, runner, fold, nightstands, group } = bedLayout(room, innerMetres);
+  const kind = roomKind(room);
+  const office = kind === "office";
+  const isCustom = kind === "customRoom";
+  const includeBed = !office && (!isCustom || Boolean(room?.customIncludeBed));
+  const includeRobe = !office && (!isCustom || Boolean(room?.customIncludeRobe));
+
+  const bedBits = office || !includeBed ? null : bedLayout(room, innerMetres);
+  const bed = bedBits?.bed;
+  const pillows = bedBits?.pillows || [];
+  const duvet = bedBits?.duvet;
+  const runner = bedBits?.runner;
+  const fold = bedBits?.fold;
+  const nightstands = bedBits?.nightstands || [];
+  const group = bedBits?.group;
   const geom = bedroomDoorAndRobe(room, innerMetres);
-  const b = mRectToPx(bed, layout);
+  const b = bed ? mRectToPx(bed, layout) : null;
   const duvetPx = duvet ? mRectToPx(duvet, layout) : null;
   const runnerPx = runner ? mRectToPx(runner, layout) : null;
   const foldPx = fold ? mRectToPx(fold, layout) : null;
-  const pillowPx = (pillows || []).map((p) => mRectToPx(p, layout));
+  const pillowPx = pillows.map((p) => mRectToPx(p, layout));
   const frameRad = Math.max(2, layout.scale * 0.04);
   const linenRad = Math.max(2, layout.scale * 0.05);
   const color = PLAN_WOOD_EDGE;
@@ -11105,29 +11361,29 @@ function BedroomFixtures({ room, layout, innerMetres, showHandles = false }) {
   const doorGrab = geom ? mPointToPx(geom.doorGrab, layout) : null;
   const doorOptions = geom ? doorOptionsHandlePx(geom, layout) : null;
   const robeGrab = geom ? mPointToPx(geom.robeGrab, layout) : null;
-  const bedGrab = mPointToPx(rectCenter(group || bed), layout);
-  const bedGeom = bedroomBed(room);
-  const bedOptions = showHandles ? bedOptionsHandlePx(bedGeom, layout) : null;
-  const robeHidden = Boolean(geom?.hidden);
-  const robeOptions = showHandles ? robeOptionsHandlePx(geom, layout) : null;
-  const robePx = geom ? mRectToPx(geom.robeRect, layout) : null;
+  const bedGrab = bed ? mPointToPx(rectCenter(group || bed), layout) : null;
+  const bedGeom = office || !includeBed ? null : bedroomBed(room);
+  const bedOptions = showHandles && bedGeom ? bedOptionsHandlePx(bedGeom, layout) : null;
+  const showRobe = Boolean(geom && includeRobe);
   const hs = fixtureGrabPx(layout);
   const radius = geom ? Math.max(1, geom.doorWidth * layout.scale) : 0;
   return (
     <g>
-      {(nightstands || []).map((ns, i) => (
-        <PlanNightstand key={`ns-${i}`} rect={ns} layout={layout} />
-      ))}
-      <rect
-        x={b.x}
-        y={b.y}
-        width={b.w}
-        height={b.h}
-        rx={frameRad}
-        fill={PLAN_WOOD}
-        stroke={PLAN_WOOD_EDGE}
-        strokeWidth="1.2"
-      />
+      {!office && includeBed
+        ? nightstands.map((ns, i) => <PlanNightstand key={`ns-${i}`} rect={ns} layout={layout} />)
+        : null}
+      {b ? (
+        <rect
+          x={b.x}
+          y={b.y}
+          width={b.w}
+          height={b.h}
+          rx={frameRad}
+          fill={PLAN_WOOD}
+          stroke={PLAN_WOOD_EDGE}
+          strokeWidth="1.2"
+        />
+      ) : null}
       {duvetPx ? (
         <rect
           x={duvetPx.x}
@@ -11141,13 +11397,7 @@ function BedroomFixtures({ room, layout, innerMetres, showHandles = false }) {
         />
       ) : null}
       {foldPx ? (
-        <rect
-          x={foldPx.x}
-          y={foldPx.y}
-          width={foldPx.w}
-          height={foldPx.h}
-          fill={PLAN_LINEN_EDGE}
-        />
+        <rect x={foldPx.x} y={foldPx.y} width={foldPx.w} height={foldPx.h} fill={PLAN_LINEN_EDGE} />
       ) : null}
       {runnerPx ? (
         <rect
@@ -11173,39 +11423,25 @@ function BedroomFixtures({ room, layout, innerMetres, showHandles = false }) {
           strokeWidth="1"
         />
       ))}
-      {geom && robeHidden && showHandles && robePx ? (
-        <rect
-          x={robePx.x}
-          y={robePx.y}
-          width={robePx.w}
-          height={robePx.h}
-          fill="none"
-          stroke="#2f2f2f"
-          strokeWidth="1.2"
-          strokeDasharray="5 4"
-        />
-      ) : null}
-      {geom && !robeHidden ? <PlanWoodRobe geom={geom} layout={layout} /> : null}
-      {geom && !robeHidden && robeTitle ? (
+      {showRobe ? <PlanWoodRobe geom={geom} layout={layout} /> : null}
+      {showRobe && robeTitle ? (
         <text
-            x={robeTitle.x}
-            y={robeTitle.y}
-            fill={color}
-            fontSize="11"
-            fontWeight="700"
-            textAnchor="middle"
-            dominantBaseline="middle"
-            transform={
-              geom.robeTitle.vertical
-                ? `rotate(-90 ${robeTitle.x} ${robeTitle.y})`
-                : undefined
-            }
-            style={{ pointerEvents: "none" }}
-          >
-            ROBE
-          </text>
+          x={robeTitle.x}
+          y={robeTitle.y}
+          fill={color}
+          fontSize="11"
+          fontWeight="700"
+          textAnchor="middle"
+          dominantBaseline="middle"
+          transform={
+            geom.robeTitle.vertical ? `rotate(-90 ${robeTitle.x} ${robeTitle.y})` : undefined
+          }
+          style={{ pointerEvents: "none" }}
+        >
+          ROBE
+        </text>
       ) : null}
-      {geom && !robeHidden && robeLabel ? (
+      {showRobe && robeLabel ? (
         <text
           x={robeLabel.x}
           y={robeLabel.y}
@@ -11246,8 +11482,10 @@ function BedroomFixtures({ room, layout, innerMetres, showHandles = false }) {
       ) : null}
       {showHandles ? (
         <>
-          <GrabSquare cx={bedGrab.x} cy={bedGrab.y} size={hs} color={PLAN_WOOD_EDGE} />
-          {bedOptions ? (
+          {includeBed && bedGrab ? (
+            <GrabSquare cx={bedGrab.x} cy={bedGrab.y} size={hs} color={PLAN_WOOD_EDGE} />
+          ) : null}
+          {includeBed && bedOptions ? (
             <OptionsHandle
               cx={bedOptions.cx}
               cy={bedOptions.cy}
@@ -11255,11 +11493,8 @@ function BedroomFixtures({ room, layout, innerMetres, showHandles = false }) {
               color={PLAN_WOOD_EDGE}
             />
           ) : null}
-          <GrabSquare cx={robeGrab?.x} cy={robeGrab?.y} size={hs} color={color} />
-          {robeOptions ? (
-            <OptionsHandle cx={robeOptions.cx} cy={robeOptions.cy} size={robeOptions.size} color={color} />
-          ) : null}
-          {geom && !robeHidden
+          {showRobe ? <GrabSquare cx={robeGrab?.x} cy={robeGrab?.y} size={hs} color={color} /> : null}
+          {showRobe
             ? robeResizeHandles(geom).map((h) => {
                 const p = mPointToPx(h.point, layout);
                 return (
@@ -11282,6 +11517,29 @@ function BedroomFixtures({ room, layout, innerMetres, showHandles = false }) {
         </>
       ) : null}
     </g>
+  );
+}
+
+function CustomRoomFixtures({ room, layout, innerMetres, walls, showHandles = false }) {
+  const includeBath = Boolean(room?.customIncludeShower || room?.customIncludeToilet || room?.customIncludeVanity);
+  const includeKitchenBench = Boolean(room?.customIncludeKitchenBench);
+
+  // BedroomFixtures is responsible for the door + walls, and conditionally draws bed/robe handles.
+  // BathroomFixtures draws only the bath items (door swing is hidden for custom rooms).
+  return (
+    <>
+      <BedroomFixtures room={room} layout={layout} innerMetres={innerMetres} showHandles={showHandles} />
+      {includeBath ? (
+        <BathroomFixtures
+          room={room}
+          layout={layout}
+          innerMetres={innerMetres}
+          walls={walls}
+          showHandles={showHandles}
+        />
+      ) : null}
+      {includeKitchenBench ? <KitchenFixtures room={room} layout={layout} showHandles={showHandles} /> : null}
+    </>
   );
 }
 
@@ -11545,7 +11803,12 @@ function FloorFinishDefs({ prefix, layout }) {
 
 function roomFloorFill(kind, prefix, colors) {
   if (kind === "bathroom" || kind === "porch") return colors.fill;
-  if (kind === "bedroom") return `url(#${prefix}-carpet)`;
+  if (kind === "customRoom") {
+    if (colors.stroke === ROOM_PURPLE) return colors.fill; // solid bathroom tiles
+    if (colors.stroke === ROOM_KITCHEN) return `url(#${prefix}-hybrid)`;
+    return `url(#${prefix}-carpet)`;
+  }
+  if (kind === "bedroom" || kind === "office") return `url(#${prefix}-carpet)`;
   return `url(#${prefix}-hybrid)`;
 }
 
@@ -11663,7 +11926,8 @@ function ShowerHeadAndGlass({ shower, room, layout, walls }) {
 
 function BathroomFixtures({ room, layout, innerMetres, walls, showHandles = false }) {
   const { shower, tank, bowl, clear, toilet, toiletGeom } = bathroomFixtures(room);
-  const door = roomDoorSwing(room, innerMetres);
+  const kind = roomKind(room);
+  const door = kind === "customRoom" ? null : roomDoorSwing(room, innerMetres);
   const vanity = bathroomVanity(room, innerMetres);
   const s = shower ? mRectToPx(shower, layout) : null;
   const t = tank ? mRectToPx(tank, layout) : null;
@@ -11704,7 +11968,7 @@ function BathroomFixtures({ room, layout, innerMetres, walls, showHandles = fals
   const bowlFront = toiletBowlFront(toiletGeom?.toiletSide);
   return (
     <g>
-      {roomKind(room) === "bathroom" ? <BathroomTileFloor room={room} layout={layout} /> : null}
+      {kind === "bathroom" || kind === "customRoom" ? <BathroomTileFloor room={room} layout={layout} /> : null}
       {s ? (
         <>
           <rect
@@ -13145,6 +13409,9 @@ function DesignModal({
   const [deleteTargetId, setDeleteTargetId] = useState(null);
   const [showerEditId, setShowerEditId] = useState(null);
   const [clearOpen, setClearOpen] = useState(false);
+  const [customRoomOpen, setCustomRoomOpen] = useState(false);
+  const [customRoomEditId, setCustomRoomEditId] = useState(null);
+  const [customRoomDraft, setCustomRoomDraft] = useState(() => emptyCustomRoomDraft());
   const [areaOffsetM, setAreaOffsetM] = useState({ dx: 0, dy: 0 });
   const [eaveDepths, setEaveDepths] = useState([]);
   const eaveDepthsRef = useRef(eaveDepths);
@@ -13346,12 +13613,20 @@ function DesignModal({
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== "Escape") return;
-      if (threeDOpen || deleteTargetId || clearOpen || pdfPreview || clientSendOpen || showerEditId) return;
+      if (
+        threeDOpen ||
+        deleteTargetId ||
+        clearOpen ||
+        customRoomOpen ||
+        pdfPreview ||
+        clientSendOpen ||
+        showerEditId
+      ) return;
       onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, threeDOpen, deleteTargetId, clearOpen, pdfPreview, clientSendOpen, showerEditId]);
+  }, [onClose, threeDOpen, deleteTargetId, clearOpen, customRoomOpen, pdfPreview, clientSendOpen, showerEditId]);
 
   const addWalkStop = useCallback(
     (kind) => {
@@ -13496,8 +13771,16 @@ function DesignModal({
     const active = edit && hover?.id === room.id;
     const colors = roomColors(room);
     const kind = roomKind(room);
+    const isCustom = kind === "customRoom";
+    const hasCustomKitchen = isCustom && Boolean(room?.customIncludeKitchenBench);
+    const hasCustomBath = isCustom && Boolean(room?.customIncludeShower || room?.customIncludeToilet || room?.customIncludeVanity);
+    const showCarpetOverlay = kind === "bedroom" || kind === "office" || (isCustom && !hasCustomKitchen && !hasCustomBath);
     const hideExtent =
-      kind === "kitchen" || kind === "porch" || kind === "meals" || (viewMode && kind === "living");
+      kind === "kitchen" ||
+      (kind === "customRoom" && Boolean(room?.customIncludeKitchenBench)) ||
+      kind === "porch" ||
+      kind === "meals" ||
+      (viewMode && kind === "living");
     return (
       <g key={room.id}>
         <rect
@@ -13509,7 +13792,7 @@ function DesignModal({
           stroke={hideExtent ? "none" : active || kind === "living" ? colors.stroke : "#c4b8a8"}
           strokeWidth={active ? PLAN_LINE_ACTIVE : PLAN_LINE}
         />
-        {kind === "bedroom" ? (
+        {showCarpetOverlay ? (
           <rect
             x={r.x + 1}
             y={r.y + 1}
@@ -13535,6 +13818,14 @@ function DesignModal({
           <MealsFixtures room={room} layout={layout} showHandles={edit} />
         ) : kind === "porch" ? (
           <PorchDecking room={room} layout={layout} metres={layout.metres} showHandles={edit} />
+        ) : kind === "customRoom" ? (
+          <CustomRoomFixtures
+            room={room}
+            layout={layout}
+            innerMetres={innerMetres}
+            walls={partitionWalls}
+            showHandles={edit}
+          />
         ) : (
           <BedroomFixtures room={room} layout={layout} innerMetres={innerMetres} showHandles={edit} />
         )}
@@ -13577,7 +13868,7 @@ function DesignModal({
             fill={colors.stroke}
           />
         </g>
-        {kind === "kitchen" ? (
+        {kind === "kitchen" || kind === "customRoom" ? (
           <OptionsHandle
             cx={r.x + pad + hs / 2}
             cy={r.y + r.h - pad - hs / 2}
@@ -13590,8 +13881,19 @@ function DesignModal({
     );
   };
 
+  const openCustomRoomModal = useCallback((room = null) => {
+    if (room) {
+      setCustomRoomEditId(room.id);
+      setCustomRoomDraft(draftFromCustomRoom(room));
+    } else {
+      setCustomRoomEditId(null);
+      setCustomRoomDraft(emptyCustomRoomDraft());
+    }
+    setCustomRoomOpen(true);
+  }, []);
+
   const addRoom = useCallback(
-    (kind, w, h) => {
+    (kind, w, h, overrides = null) => {
       const current = layoutRef.current;
       if (!current) return;
       nextIdRef.current += 1;
@@ -13620,6 +13922,24 @@ function DesignModal({
             doorAlong: 0,
             robeWidth: ROBE_WIDTH_DEFAULT_M,
           };
+        } else if (kind === "office") {
+          room = {
+            ...room,
+            doorAlong: 0,
+          };
+        } else if (kind === "customRoom") {
+          room = {
+            ...room,
+            doorAlong: 0,
+            robeWidth: ROBE_WIDTH_DEFAULT_M,
+            customRoomName: overrides?.customRoomName || "Custom Room",
+            customIncludeBed: Boolean(overrides?.customIncludeBed),
+            customIncludeRobe: Boolean(overrides?.customIncludeRobe),
+            customIncludeShower: Boolean(overrides?.customIncludeShower),
+            customIncludeToilet: Boolean(overrides?.customIncludeToilet),
+            customIncludeVanity: Boolean(overrides?.customIncludeVanity),
+            customIncludeKitchenBench: Boolean(overrides?.customIncludeKitchenBench),
+          };
         } else if (kind === "bathroom") {
           room = {
             ...room,
@@ -13646,6 +13966,10 @@ function DesignModal({
 
   const addBedroom = useCallback(() => {
     addRoom("bedroom", BEDROOM_W_M, BEDROOM_H_M);
+  }, [addRoom]);
+
+  const addOffice = useCallback(() => {
+    addRoom("office", BEDROOM_W_M, BEDROOM_H_M);
   }, [addRoom]);
 
   const addBathroom = useCallback(() => {
@@ -13819,6 +14143,12 @@ function DesignModal({
           setHover(hintAt({ id: room.id, kind: "rotate", type: "kitchen-layout" }, raw));
           return;
         }
+        if (roomKind(room) === "customRoom" && hitKitchenLayoutHandle(r, raw, hs)) {
+          e.preventDefault();
+          openCustomRoomModal(room);
+          setHover(hintAt({ id: room.id, kind: "rotate", type: "custom-room-options" }, raw));
+          return;
+        }
         if (roomKind(room) === "bathroom") {
           const { shower } = bathroomFixtures(room);
           if (hitShowerEditHandle(shower, layout, raw)) {
@@ -13849,7 +14179,10 @@ function DesignModal({
           );
           return;
         }
-        if (roomKind(room) === "kitchen") {
+        if (
+          roomKind(room) === "kitchen" ||
+          (roomKind(room) === "customRoom" && Boolean(room?.customIncludeKitchenBench))
+        ) {
           if (hitSinkMirrorHandle(room, layout, raw)) {
             e.preventDefault();
             updateRoom(room.id, { ...room, sinkMirror: !sinkMirrored(room) });
@@ -13883,14 +14216,22 @@ function DesignModal({
             return;
           }
         }
-        if (roomKind(room) === "bedroom" || isBathLike(room) || isLaundryRoom(room) || isPorch(room)) {
-          const fixture = isPorch(room)
-            ? hitPorchFixtureHandle(room, layout, raw, layout.metres)
-            : roomKind(room) === "bedroom"
-              ? hitBedroomFixtureHandle(room, layout, raw, innerMetres)
-              : isLaundryRoom(room)
-                ? hitLaundryFixtureHandle(room, layout, raw, innerMetres)
-                : hitBathroomFixtureHandle(room, layout, raw, innerMetres);
+        if (isBedroomLike(room) || isBathLike(room) || isLaundryRoom(room) || isPorch(room)) {
+          let fixture = null;
+          if (isPorch(room)) {
+            fixture = hitPorchFixtureHandle(room, layout, raw, layout.metres);
+          } else if (isLaundryRoom(room)) {
+            fixture = hitLaundryFixtureHandle(room, layout, raw, innerMetres);
+          } else if (roomKind(room) === "customRoom") {
+            // Custom rooms are both "bedroom-like" (door) and "bath-like" (fixtures).
+            // Prefer bathroom fixtures so shower/toilet/vanity remain editable.
+            fixture = hitBathroomFixtureHandle(room, layout, raw, innerMetres);
+            if (!fixture) fixture = hitBedroomFixtureHandle(room, layout, raw, innerMetres);
+          } else if (isBedroomLike(room)) {
+            fixture = hitBedroomFixtureHandle(room, layout, raw, innerMetres);
+          } else {
+            fixture = hitBathroomFixtureHandle(room, layout, raw, innerMetres);
+          }
           if (fixture) {
             if (fixture.type === "shower-edit") {
               e.preventDefault();
@@ -13974,23 +14315,6 @@ function DesignModal({
                     kind: "rotate",
                     type: "bed-options",
                     optionLabel: bedOptionLabel(nextRoom),
-                  },
-                  raw
-                )
-              );
-              return;
-            }
-            if (fixture.type === "robe-options") {
-              e.preventDefault();
-              const nextRoom = cycleRobeStyle(room, innerMetres);
-              updateRoom(room.id, nextRoom);
-              setHover(
-                hintAt(
-                  {
-                    id: room.id,
-                    kind: "rotate",
-                    type: "robe-options",
-                    optionLabel: robeOptionLabel(nextRoom),
                   },
                   raw
                 )
@@ -14168,7 +14492,7 @@ function DesignModal({
         setHover(hintAt({ id: "design", kind: "move", type: "design-move" }, raw));
       }
     },
-    [buildingMetres, innerMetres, layout, updateRoom, viewMode]
+    [buildingMetres, innerMetres, layout, openCustomRoomModal, updateRoom, viewMode]
   );
 
   const onStagePointerMove = useCallback(
@@ -14598,6 +14922,10 @@ function DesignModal({
           nextHover = { id: room.id, kind: "rotate", type: "kitchen-layout" };
           break;
         }
+        if (roomKind(room) === "customRoom" && hitKitchenLayoutHandle(r, raw, hs)) {
+          nextHover = { id: room.id, kind: "rotate", type: "custom-room-options" };
+          break;
+        }
         if (roomKind(room) === "bathroom") {
           const { shower } = bathroomFixtures(room);
           if (hitShowerEditHandle(shower, layout, raw)) {
@@ -14622,7 +14950,10 @@ function DesignModal({
           };
           break;
         }
-        if (roomKind(room) === "kitchen") {
+        if (
+          roomKind(room) === "kitchen" ||
+          (roomKind(room) === "customRoom" && Boolean(room?.customIncludeKitchenBench))
+        ) {
           if (hitSinkMirrorHandle(room, layout, raw)) {
             nextHover = { id: room.id, kind: "rotate", type: "sink-mirror" };
             break;
@@ -14638,7 +14969,7 @@ function DesignModal({
             break;
           }
         }
-        if (roomKind(room) === "bedroom") {
+        if (isBedroomLike(room) && roomKind(room) !== "customRoom") {
           const fixture = hitBedroomFixtureHandle(room, layout, raw, innerMetres);
           if (fixture) {
             nextHover = {
@@ -14652,6 +14983,18 @@ function DesignModal({
         }
         if (isBathLike(room)) {
           const fixture = hitBathroomFixtureHandle(room, layout, raw, innerMetres);
+          if (fixture) {
+            nextHover = {
+              id: room.id,
+              kind: fixture.kind || "move",
+              type: fixture.type,
+              optionLabel: fixture.optionLabel,
+            };
+            break;
+          }
+        }
+        if (roomKind(room) === "customRoom" && isBedroomLike(room)) {
+          const fixture = hitBedroomFixtureHandle(room, layout, raw, innerMetres);
           if (fixture) {
             nextHover = {
               id: room.id,
@@ -14821,6 +15164,37 @@ function DesignModal({
     onRoomsChange([]);
   }, [onRoomsChange]);
 
+  const cancelCustomRoom = useCallback(() => {
+    setCustomRoomOpen(false);
+    setCustomRoomEditId(null);
+    setCustomRoomDraft(emptyCustomRoomDraft());
+  }, []);
+
+  const confirmCustomRoom = useCallback(() => {
+    const name = String(customRoomDraft?.name || "").trim();
+    if (!name) return;
+    const options = {
+      customRoomName: name,
+      customIncludeBed: Boolean(customRoomDraft?.includeBed),
+      customIncludeRobe: Boolean(customRoomDraft?.includeRobe),
+      customIncludeShower: Boolean(customRoomDraft?.includeShower),
+      customIncludeToilet: Boolean(customRoomDraft?.includeToilet),
+      customIncludeVanity: Boolean(customRoomDraft?.includeVanity),
+      customIncludeKitchenBench: Boolean(customRoomDraft?.includeKitchenBench),
+    };
+    const editId = customRoomEditId;
+    setCustomRoomOpen(false);
+    setCustomRoomEditId(null);
+    setCustomRoomDraft(emptyCustomRoomDraft());
+    if (editId) {
+      const existing = roomsRef.current.find((r) => r.id === editId);
+      if (!existing) return;
+      updateRoom(editId, { ...existing, ...options });
+      return;
+    }
+    addRoom("customRoom", BEDROOM_W_M, BEDROOM_H_M, options);
+  }, [addRoom, customRoomDraft, customRoomEditId, updateRoom]);
+
   const stageCursor =
     hover?.kind === "move"
       ? "grab"
@@ -14949,6 +15323,30 @@ function DesignModal({
               }}
             >
               Add Bedroom
+            </button>
+            <button
+              type="button"
+              onClick={addOffice}
+              disabled={!layout}
+              style={{
+                ...toolbarButtonStyle(Boolean(layout)),
+                width: "100%",
+                minWidth: 0,
+              }}
+            >
+              Add Office
+            </button>
+            <button
+              type="button"
+              onClick={() => openCustomRoomModal()}
+              disabled={!layout}
+              style={{
+                ...toolbarButtonStyle(Boolean(layout)),
+                width: "100%",
+                minWidth: 0,
+              }}
+            >
+              Add Custom Room
             </button>
             <button
               type="button"
@@ -15335,7 +15733,7 @@ function DesignModal({
                       key={`${room.id}-label`}
                       x={r.x + r.w / 2}
                       y={r.y + r.h / 2}
-                      title={roomKindLabel(roomKind(room))}
+                      title={roomDisplayLabel(room)}
                       subtitle={hasCustomBench(room) ? null : formatRoomMetres(host.w, host.h)}
                     />
                   );
@@ -15570,8 +15968,8 @@ function DesignModal({
       ) : null}
       {deleteTarget ? (
         <ConfirmModal
-          title={`Delete ${roomKindLabel(roomKind(deleteTarget))}?`}
-          message={`This removes the ${roomKindLabel(roomKind(deleteTarget)).toLowerCase()} and everything in it from the design.`}
+          title={`Delete ${roomDisplayLabel(deleteTarget)}?`}
+          message={`This removes the ${roomDisplayLabel(deleteTarget).toLowerCase()} and everything in it from the design.`}
           onConfirm={confirmDelete}
           onCancel={cancelDelete}
         />
@@ -15583,6 +15981,17 @@ function DesignModal({
           confirmLabel="Clear"
           onConfirm={confirmClear}
           onCancel={cancelClear}
+        />
+      ) : null}
+      {customRoomOpen ? (
+        <CustomRoomModal
+          draft={customRoomDraft}
+          onDraftChange={(patch) => setCustomRoomDraft((prev) => ({ ...prev, ...patch }))}
+          onConfirm={confirmCustomRoom}
+          onCancel={cancelCustomRoom}
+          confirmDisabled={!String(customRoomDraft?.name || "").trim()}
+          title={customRoomEditId ? "Edit Custom Room" : "Add Custom Room"}
+          confirmLabel={customRoomEditId ? "Save" : "Add Room"}
         />
       ) : null}
     </div>
@@ -17137,7 +17546,7 @@ export default function QuickConcept() {
                         key={`${room.id}-map-label`}
                         x={c.x}
                         y={c.y}
-                        title={roomKindLabel(roomKind(room))}
+                        title={roomDisplayLabel(room)}
                         subtitle={formatRoomMetres(room.w, room.h)}
                       />
                     );

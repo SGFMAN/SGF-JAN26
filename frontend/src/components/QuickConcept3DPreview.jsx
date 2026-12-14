@@ -129,6 +129,8 @@ function roomKind(room) {
   if (room?.kind === "porch") return "porch";
   if (room?.kind === "living") return "living";
   if (room?.kind === "meals") return "meals";
+  if (room?.kind === "office") return "office";
+  if (room?.kind === "customRoom") return "customRoom";
   return "bedroom";
 }
 
@@ -1335,7 +1337,9 @@ function bedroomDoor(room, doors) {
 }
 
 function bedroomRobeSide(room, door) {
-  if (room?.robeStyle === "none") return null;
+  const kind = roomKind(room);
+  if (kind === "office") return null;
+  if (kind === "customRoom" && !room?.customIncludeRobe) return null;
   const stored = room?.robeSide;
   if (stored === "top" || stored === "right" || stored === "bottom" || stored === "left") return stored;
   const doorSide = doorSideOfRoom(room, door);
@@ -1431,8 +1435,12 @@ function bedroomWindowOnWall(room, side, kind, door) {
 
 function bedroomWindowSpec(room, outer, doors) {
   const door = bedroomDoor(room, doors);
-  const robeSide = bedroomRobeSide(room, door);
-  const bedSide = bedroomBedSide(room);
+  const kind = roomKind(room);
+  const office = kind === "office";
+  const includeBed = kind === "bedroom" ? true : kind === "customRoom" ? Boolean(room?.customIncludeBed) : false;
+  const includeRobe = kind === "bedroom" ? true : kind === "customRoom" ? Boolean(room?.customIncludeRobe) : false;
+  const robeSide = includeRobe ? bedroomRobeSide(room, door) : null;
+  const bedSide = includeBed ? bedroomBedSide(room) : null;
   const external = ["top", "right", "bottom", "left"].filter(
     (side) => side !== robeSide && sideExternalEdge(outer, roomWallFrame(room, side))
   );
@@ -1458,7 +1466,8 @@ function bedroomWindowSpec(room, outer, doors) {
 function bedroomWindowsForEdge(rooms, outer, edgeIndex, doors, blocked) {
   const out = [];
   for (const room of rooms || []) {
-    if (roomKind(room) !== "bedroom") continue;
+    const kind = roomKind(room);
+    if (kind !== "bedroom" && kind !== "office" && kind !== "customRoom") continue;
     const spec = bedroomWindowSpec(room, outer, doors);
     if (!spec) continue;
     const mid = (spec.along.lo + spec.along.hi) / 2;
@@ -1554,7 +1563,11 @@ function bathroomWindowOnWall(room, side, width, height, head, center, door, ext
 
 function bathroomWindowSpec(room, outer, doors) {
   const door = bedroomDoor(room, doors);
-  const showerWin = showerWindowSpec(room, outer, door);
+  const kind = roomKind(room);
+  const showerWin =
+    kind !== "customRoom" || Boolean(room?.customIncludeShower)
+      ? showerWindowSpec(room, outer, door)
+      : null;
   if (showerWin) return showerWin;
   const toilet = bathroomToilet3D(room);
   if (!toilet?.side || !sideExternalEdge(outer, roomWallFrame(room, toilet.side))) return null;
@@ -1572,7 +1585,9 @@ function bathroomWindowSpec(room, outer, doors) {
 function bathroomWindowsForEdge(rooms, outer, edgeIndex, doors, blocked) {
   const out = [];
   for (const room of rooms || []) {
-    if (roomKind(room) !== "bathroom") continue;
+    const kind = roomKind(room);
+    if (kind !== "bathroom" && kind !== "customRoom") continue;
+    if (kind === "customRoom" && !(room?.customIncludeShower || room?.customIncludeToilet)) continue;
     const spec = bathroomWindowSpec(room, outer, doors);
     if (!spec) continue;
     const mid = (spec.along.lo + spec.along.hi) / 2;
@@ -2349,7 +2364,7 @@ function addWorldRectThin(parent, rect, height, yCenter, fill, lineMat, cx, cz) 
 }
 
 function robeGeom3D(room) {
-  if (room?.robeStyle === "none") return null;
+  if (roomKind(room) === "office") return null;
   const side =
     room?.robeSide === "top" ||
     room?.robeSide === "right" ||
@@ -3657,7 +3672,8 @@ function defaultToiletPlacement(room) {
 
 function bathroomToilet3D(room) {
   const kind = roomKind(room);
-  if (kind !== "bathroom" && kind !== "powder") return null;
+  if (kind === "customRoom" && !room?.customIncludeToilet) return null;
+  if (kind !== "bathroom" && kind !== "powder" && kind !== "customRoom") return null;
   if (toiletStyleOf(room) === "none") return null;
   const def = defaultToiletPlacement(room);
   const stored = room?.toiletSide;
@@ -4493,43 +4509,156 @@ function buildFurniture(parent, rooms, walls, cx, cz, mats, alongX) {
     const kind = roomKind(room);
     const rx = room.x - cx + room.w / 2;
     const rz = room.y - cz + room.h / 2;
-    if (kind === "bedroom") {
-      addCarpetFloor(parent, room, cx, cz, mats);
-      const { bed, nightstands, pillows, inward } = bedroomBedGroup(room);
-      for (const ns of nightstands) {
-        addBedsideTable(parent, ns, inward, cx, cz, mats);
-      }
-      const mattressH = 0.42;
-      addRoundedWorldRect(parent, bed, mattressH, mattressH / 2, 0.1, mats.bed, line, cx, cz);
-      const linen = bedLinen(bed, inward);
-      const sheetH = 0.008;
-      const sheetTop = mattressH + sheetH + 0.001;
-      addDrapedLinen(parent, linen.sheet, linen.alongX, sheetH, sheetTop, cx, cz, mats);
-      const foldH = 0.01;
-      const foldTop = sheetTop + foldH - 0.002;
-      addDrapedLinen(parent, linen.fold, linen.alongX, foldH, foldTop, cx, cz, mats);
-      const pillowH = 0.14;
-      for (const pillow of pillows) {
-        addRoundedWorldRect(
-          parent,
-          pillow,
-          pillowH,
-          sheetTop + pillowH / 2 - 0.01,
-          0.06,
-          mats.pillow,
-          line,
-          cx,
-          cz
-        );
-      }
-      const robe = robeGeom3D(room);
-      if (robe) {
-        for (const nib of robe.nibs) {
-          addWorldRect(parent, nib, WALL_H, WALL_H / 2, mats.wall, mats.softLine, cx, cz);
+    if (kind === "customRoom") {
+      const includeBed = Boolean(room?.customIncludeBed);
+      const includeRobe = Boolean(room?.customIncludeRobe);
+      const includeShower = Boolean(room?.customIncludeShower);
+      const includeToilet = Boolean(room?.customIncludeToilet);
+      const includeVanity = Boolean(room?.customIncludeVanity);
+      const includeKitchenBench = Boolean(room?.customIncludeKitchenBench);
+      const includeBath = includeShower || includeToilet || includeVanity;
+
+      // Floor: kitchen > bathroom > carpet
+      if (includeKitchenBench) addHybridFloorRect(parent, room, alongX, cx, cz, mats);
+      else if (includeBath) addBathroomFloor(parent, room, cx, cz, mats);
+      else addCarpetFloor(parent, room, cx, cz, mats);
+
+      if (includeBed) {
+        const { bed, nightstands, pillows, inward } = bedroomBedGroup(room);
+        for (const ns of nightstands) addBedsideTable(parent, ns, inward, cx, cz, mats);
+        const mattressH = 0.42;
+        addRoundedWorldRect(parent, bed, mattressH, mattressH / 2, 0.1, mats.bed, line, cx, cz);
+        const linen = bedLinen(bed, inward);
+        const sheetH = 0.008;
+        const sheetTop = mattressH + sheetH + 0.001;
+        addDrapedLinen(parent, linen.sheet, linen.alongX, sheetH, sheetTop, cx, cz, mats);
+        const foldH = 0.01;
+        const foldTop = sheetTop + foldH - 0.002;
+        addDrapedLinen(parent, linen.fold, linen.alongX, foldH, foldTop, cx, cz, mats);
+        const pillowH = 0.14;
+        for (const pillow of pillows) {
+          addRoundedWorldRect(
+            parent,
+            pillow,
+            pillowH,
+            sheetTop + pillowH / 2 - 0.01,
+            0.06,
+            mats.pillow,
+            line,
+            cx,
+            cz
+          );
         }
-        addWorldRect(parent, robe.rect, ROBE_H_M, ROBE_H_M / 2, fill, mats.softLine, cx, cz);
-        for (const door of robe.doors) {
-          addWorldRectThin(parent, door, ROBE_DOOR_H_M, ROBE_DOOR_H_M / 2, mats.mirror, mats.softLine, cx, cz);
+      }
+
+      if (includeRobe) {
+        const robe = robeGeom3D(room);
+        if (robe) {
+          for (const nib of robe.nibs) addWorldRect(parent, nib, WALL_H, WALL_H / 2, mats.wall, mats.softLine, cx, cz);
+          addWorldRect(parent, robe.rect, ROBE_H_M, ROBE_H_M / 2, fill, mats.softLine, cx, cz);
+          for (const door of robe.doors) addWorldRectThin(parent, door, ROBE_DOOR_H_M, ROBE_DOOR_H_M / 2, mats.mirror, mats.softLine, cx, cz);
+        }
+      }
+
+      if (includeBath) {
+        if (includeShower) addBathroomShower(parent, room, walls, cx, cz, mats);
+        if (includeToilet) addBathroomToilet(parent, room, cx, cz, mats);
+        if (includeVanity) addBathroomVanity(parent, room, cx, cz, mats);
+      }
+
+      if (includeKitchenBench) {
+        const benches = kitchenBenchPieces(room);
+        const hasAppliances = Boolean(resolveKitchenAppliance(room, "cook"));
+        const cook = kitchenCookRect(room);
+        const sink = kitchenSinkRect(room);
+        const shrink = BENCH_DEPTH_M - BENCH_CARCASS_M;
+        const kick = 0.12;
+        const carcassH = BENCH_HEIGHT_M - BENCH_TOP_M - kick;
+        const carcassY = kick + carcassH / 2;
+        for (const bench of benches) {
+          const longIsX = bench.w >= bench.h;
+          const carcass = longIsX
+            ? { x: bench.x, y: bench.y, w: bench.w, h: Math.max(0.02, bench.h - shrink) }
+            : { x: bench.x + shrink, y: bench.y, w: Math.max(0.02, bench.w - shrink), h: bench.h };
+          const carcassPieces = hasAppliances ? subtractRect(carcass, sink) : [carcass];
+          const topPieces = hasAppliances ? subtractRect(bench, sink) : [bench];
+          for (const piece of carcassPieces) {
+            if (piece.w < 0.012 || piece.h < 0.012) continue;
+            addLooseBox(parent, piece.w, carcassH, piece.h, piece.x - cx + piece.w / 2, carcassY, piece.y - cz + piece.h / 2, fill, line);
+            const kickInset = 0.04;
+            addLooseBox(
+              parent,
+              Math.max(0.05, piece.w - kickInset * 2),
+              kick,
+              Math.max(0.05, piece.h - kickInset * 2),
+              piece.x - cx + piece.w / 2,
+              kick / 2,
+              piece.y - cz + piece.h / 2,
+              fill,
+              line
+            );
+          }
+          for (const piece of topPieces) {
+            if (piece.w < 0.012 || piece.h < 0.012) continue;
+            addStoneTop(
+              parent,
+              piece.w,
+              piece.h,
+              piece.x - cx + piece.w / 2,
+              BENCH_HEIGHT_M - BENCH_TOP_M / 2,
+              piece.y - cz + piece.h / 2,
+              mats.marble,
+              mats.marbleLine
+            );
+          }
+        }
+        if (hasAppliances) {
+          addCooktop(parent, cook, cx, cz, mats);
+          addUnderbenchOven(parent, room, cx, cz, mats);
+          addKitchenSink(parent, room, cx, cz, mats);
+          addPantryCabinet(parent, room, cx, cz, mats);
+          addFridgeCabinet(parent, room, cx, cz, mats);
+        }
+      }
+    } else if (kind === "bedroom" || kind === "office") {
+      addCarpetFloor(parent, room, cx, cz, mats);
+      if (kind === "bedroom") {
+        const { bed, nightstands, pillows, inward } = bedroomBedGroup(room);
+        for (const ns of nightstands) {
+          addBedsideTable(parent, ns, inward, cx, cz, mats);
+        }
+        const mattressH = 0.42;
+        addRoundedWorldRect(parent, bed, mattressH, mattressH / 2, 0.1, mats.bed, line, cx, cz);
+        const linen = bedLinen(bed, inward);
+        const sheetH = 0.008;
+        const sheetTop = mattressH + sheetH + 0.001;
+        addDrapedLinen(parent, linen.sheet, linen.alongX, sheetH, sheetTop, cx, cz, mats);
+        const foldH = 0.01;
+        const foldTop = sheetTop + foldH - 0.002;
+        addDrapedLinen(parent, linen.fold, linen.alongX, foldH, foldTop, cx, cz, mats);
+        const pillowH = 0.14;
+        for (const pillow of pillows) {
+          addRoundedWorldRect(
+            parent,
+            pillow,
+            pillowH,
+            sheetTop + pillowH / 2 - 0.01,
+            0.06,
+            mats.pillow,
+            line,
+            cx,
+            cz
+          );
+        }
+        const robe = robeGeom3D(room);
+        if (robe) {
+          for (const nib of robe.nibs) {
+            addWorldRect(parent, nib, WALL_H, WALL_H / 2, mats.wall, mats.softLine, cx, cz);
+          }
+          addWorldRect(parent, robe.rect, ROBE_H_M, ROBE_H_M / 2, fill, mats.softLine, cx, cz);
+          for (const door of robe.doors) {
+            addWorldRectThin(parent, door, ROBE_DOOR_H_M, ROBE_DOOR_H_M / 2, mats.mirror, mats.softLine, cx, cz);
+          }
         }
       }
     } else if (kind === "bathroom") {
