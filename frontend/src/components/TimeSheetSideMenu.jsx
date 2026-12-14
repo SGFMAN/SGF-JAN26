@@ -69,6 +69,14 @@ function MenuGroup({ children }) {
 export default function TimeSheetSideMenu({ onSend, onReset, sending = false }) {
   const isMobile = useIsMobile();
 
+  const mobileButtonStyle = {
+    ...menuItemStyle,
+    padding: "6px 10px",
+    fontSize: "0.9rem",
+    lineHeight: 1.2,
+    minHeight: "34px",
+  };
+
   return (
     <aside
       className="sidebar-menu"
@@ -77,31 +85,67 @@ export default function TimeSheetSideMenu({ onSend, onReset, sending = false }) 
         borderRadius: isMobile ? "12px" : "16px",
         width: isMobile ? "100%" : "160px",
         minWidth: isMobile ? 0 : "160px",
-        alignSelf: "stretch",
+        alignSelf: isMobile ? "flex-start" : "stretch",
         boxShadow: "0 4px 24px rgba(0, 0, 0, 0.13)",
-        padding: isMobile ? "10px" : TIMESHEET_GAP,
+        padding: isMobile ? "8px" : TIMESHEET_GAP,
         boxSizing: "border-box",
         flexShrink: 0,
         display: "flex",
         flexDirection: isMobile ? "row" : "column",
+        alignItems: isMobile ? "center" : "stretch",
         gap: isMobile ? "8px" : TIMESHEET_GAP,
         border: outlineBorder,
       }}
     >
-      <div style={{ flex: isMobile ? 1 : undefined, minWidth: 0 }}>
-        <MenuGroup>
-          <MenuButton onClick={onSend} disabled={sending}>
+      {isMobile ? (
+        <>
+          <button
+            type="button"
+            onClick={onSend}
+            disabled={sending}
+            style={{
+              ...mobileButtonStyle,
+              flex: 1,
+              background: MENU.green,
+              border: outlineBorder,
+              borderRadius: "10px",
+              cursor: sending ? "not-allowed" : "pointer",
+              opacity: sending ? 0.65 : 1,
+            }}
+          >
             {sending ? "Sending..." : "Send"}
-          </MenuButton>
-        </MenuGroup>
-      </div>
-      <div style={{ flex: isMobile ? 1 : undefined, minWidth: 0 }}>
-        <MenuGroup>
-          <MenuButton onClick={onReset} disabled={sending}>
+          </button>
+          <button
+            type="button"
+            onClick={onReset}
+            disabled={sending}
+            style={{
+              ...mobileButtonStyle,
+              flex: 1,
+              background: MENU.green,
+              border: outlineBorder,
+              borderRadius: "10px",
+              cursor: sending ? "not-allowed" : "pointer",
+              opacity: sending ? 0.65 : 1,
+            }}
+          >
             Reset
-          </MenuButton>
-        </MenuGroup>
-      </div>
+          </button>
+        </>
+      ) : (
+        <>
+          <MenuGroup>
+            <MenuButton onClick={onSend} disabled={sending}>
+              {sending ? "Sending..." : "Send"}
+            </MenuButton>
+          </MenuGroup>
+          <MenuGroup>
+            <MenuButton onClick={onReset} disabled={sending}>
+              Reset
+            </MenuButton>
+          </MenuGroup>
+        </>
+      )}
     </aside>
   );
 }

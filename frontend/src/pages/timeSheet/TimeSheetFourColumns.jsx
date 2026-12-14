@@ -176,6 +176,7 @@ export default function TimeSheetFourColumns({
   cycleKey = "",
   hideUserSelect = false,
   autoSize = false,
+  fitToWidth = false,
   resetSignal = 0,
   exportDayEntriesRef = null,
 }) {
@@ -298,7 +299,12 @@ export default function TimeSheetFourColumns({
     [longestDayLabel]
   );
 
-  const rowColumns = `${dayColumnWidth}px ${timeColumnWidth}px ${projectColumnWidth}px`;
+  const rowColumns = fitToWidth
+    ? "minmax(0, 1.05fr) minmax(4.25rem, 0.7fr) minmax(0, 1.35fr)"
+    : `${dayColumnWidth}px ${timeColumnWidth}px ${projectColumnWidth}px`;
+  const rowColumnGap = fitToWidth ? "6px" : "12px";
+  const selectFontSize = fitToWidth ? "0.82rem" : "0.95rem";
+  const dayFontSize = fitToWidth ? "0.72rem" : "0.82rem";
 
   useEffect(() => {
     let cancelled = false;
@@ -439,9 +445,9 @@ export default function TimeSheetFourColumns({
 
   const projectSelectStyle = {
     width: "100%",
-    fontSize: "0.95rem",
+    fontSize: selectFontSize,
     fontWeight: 600,
-    padding: "5px 6px",
+    padding: fitToWidth ? "4px 4px" : "5px 6px",
     borderRadius: "4px",
     border: outlineBorder,
     color: TEXT.dark,
@@ -449,10 +455,11 @@ export default function TimeSheetFourColumns({
     boxSizing: "border-box",
     cursor: hasUser ? "pointer" : "not-allowed",
     opacity: hasUser ? 1 : 0.65,
+    minWidth: 0,
   };
 
   const headerCell = {
-    fontSize: "0.72rem",
+    fontSize: fitToWidth ? "0.68rem" : "0.72rem",
     fontWeight: 600,
     color: TEXT.dark,
     textAlign: "center",
@@ -502,14 +509,14 @@ export default function TimeSheetFourColumns({
         style={{
           display: "grid",
           gridTemplateColumns: rowColumns,
-          columnGap: "12px",
+          columnGap: rowColumnGap,
           alignItems: "center",
-          padding: "4px 6px",
+          padding: fitToWidth ? "3px 2px" : "4px 6px",
           flex: "0 0 auto",
           boxSizing: "border-box",
-          width: "max-content",
-          minWidth: "100%",
-          overflow: "visible",
+          width: fitToWidth ? "100%" : "max-content",
+          minWidth: fitToWidth ? 0 : "100%",
+          overflow: fitToWidth ? "hidden" : "visible",
           ...rowStyle,
         }}
       >
@@ -517,15 +524,18 @@ export default function TimeSheetFourColumns({
           style={{
             display: "flex",
             alignItems: "center",
-            whiteSpace: "nowrap",
+            whiteSpace: fitToWidth ? "normal" : "nowrap",
+            minWidth: 0,
           }}
         >
           <span
             style={{
               fontWeight: 600,
-              fontSize: "0.82rem",
+              fontSize: dayFontSize,
               color: dayTextColor,
-              lineHeight: 1.2,
+              lineHeight: 1.15,
+              overflow: fitToWidth ? "hidden" : undefined,
+              textOverflow: fitToWidth ? "ellipsis" : undefined,
             }}
           >
             {formatDayDateLine(day, showDates)}
@@ -541,6 +551,7 @@ export default function TimeSheetFourColumns({
               workMinutes: minutes,
             }))
           }
+          style={fitToWidth ? { fontSize: selectFontSize, padding: "4px 2px" } : undefined}
         />
 
         <select
@@ -587,8 +598,8 @@ export default function TimeSheetFourColumns({
           style={{
             display: "grid",
             gridTemplateColumns: rowColumns,
-            columnGap: "12px",
-            width: "max-content",
+            columnGap: rowColumnGap,
+            width: fitToWidth ? "100%" : "max-content",
             maxWidth: "100%",
           }}
         >
@@ -603,11 +614,11 @@ export default function TimeSheetFourColumns({
   const weekPanelStyle = {
     background: MAIN_AREA_BG,
     borderRadius: "12px",
-    padding: LAYOUT_GAP,
+    padding: fitToWidth ? 8 : LAYOUT_GAP,
     boxShadow: "0 2px 8px rgba(0,0,0,0.06)",
     border: outlineBorder,
     boxSizing: "border-box",
-    overflow: "visible",
+    overflow: fitToWidth ? "hidden" : "visible",
   };
 
   function renderWeekSection(title, week, weekDays, weekStartIndex, panelRef) {
@@ -628,7 +639,7 @@ export default function TimeSheetFourColumns({
           {title}
         </div>
         {renderColumnHeaderRow()}
-        <div style={{ width: "max-content", minWidth: "100%" }}>
+        <div style={{ width: fitToWidth ? "100%" : "max-content", minWidth: fitToWidth ? 0 : "100%" }}>
           {buildWeekDisplayItems(weekDays, weekStartIndex).map((item) => {
             if (item.type === "weekendGap") {
               return (
@@ -655,9 +666,10 @@ export default function TimeSheetFourColumns({
       style={{
         display: "flex",
         flexDirection: "column",
-        gap: "24px",
+        gap: fitToWidth ? "12px" : "24px",
         ...(autoSize ? {} : { height: "100%", minHeight: 0 }),
-        width: autoSize ? "max-content" : "100%",
+        width: fitToWidth ? "100%" : autoSize ? "max-content" : "100%",
+        maxWidth: fitToWidth ? "100%" : undefined,
         boxSizing: "border-box",
         position: "relative",
       }}

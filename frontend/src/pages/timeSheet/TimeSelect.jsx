@@ -2,7 +2,7 @@ import React from "react";
 import { UI, TEXT, outlineBorder } from "../../utils/uiThemeTokens";
 import { SELECT_DURATION_MINUTES } from "../../utils/timeSheetTime";
 
-export default function TimeSelect({ value, onChange, options, disabled = false }) {
+export default function TimeSelect({ value, onChange, options, disabled = false, style = null }) {
   return (
     <select
       value={Number.isFinite(Number(value)) ? String(value) : String(SELECT_DURATION_MINUTES)}
@@ -20,6 +20,8 @@ export default function TimeSelect({ value, onChange, options, disabled = false 
         boxSizing: "border-box",
         cursor: disabled ? "not-allowed" : "pointer",
         opacity: disabled ? 0.65 : 1,
+        minWidth: 0,
+        ...(style || {}),
       }}
     >
       {options.map((option) => (

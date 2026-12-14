@@ -78,23 +78,22 @@ export default function TimeSheetSettingsContent({ cycle }) {
         style={{
           minWidth: 0,
           width: isMobile ? "100%" : undefined,
-          overflowX: isMobile ? "auto" : undefined,
-          WebkitOverflowScrolling: isMobile ? "touch" : undefined,
         }}
       >
-      <TimeSheetFourColumns
-        users={[]}
-        selectedUserId={loggedInUserId}
-        onUserChange={() => {}}
-        loadingUsers={false}
-        showDates
-        periodDays={currentPeriodDays}
-        cycleKey={cycleKey}
-        hideUserSelect
-        autoSize
-        resetSignal={resetSignal}
-        exportDayEntriesRef={dayEntriesRef}
-      />
+        <TimeSheetFourColumns
+          users={[]}
+          selectedUserId={loggedInUserId}
+          onUserChange={() => {}}
+          loadingUsers={false}
+          showDates
+          periodDays={currentPeriodDays}
+          cycleKey={cycleKey}
+          hideUserSelect
+          autoSize
+          fitToWidth={isMobile}
+          resetSignal={resetSignal}
+          exportDayEntriesRef={dayEntriesRef}
+        />
       </div>
       {showSentModal
         ? createPortal(
