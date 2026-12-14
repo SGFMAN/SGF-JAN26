@@ -67,7 +67,7 @@ export default function TimeSheetSettingsContent({ cycle }) {
       style={{
         display: "flex",
         flexDirection: isMobile ? "column" : "row",
-        gap: isMobile ? "12px" : TIMESHEET_GAP,
+        gap: isMobile ? "6px" : TIMESHEET_GAP,
         alignItems: isMobile ? "stretch" : "stretch",
         minWidth: 0,
         width: isMobile ? "100%" : undefined,

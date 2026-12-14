@@ -74,7 +74,7 @@ export default function TimeSheetModal({ open, onClose }) {
           boxSizing: "border-box",
           display: "flex",
           flexDirection: "column",
-          gap: isMobile ? "12px" : TIMESHEET_GAP,
+          gap: isMobile ? "6px" : TIMESHEET_GAP,
           color: TEXT.dark,
           overflow: isMobile ? "auto" : "visible",
           overflowX: isMobile ? "hidden" : undefined,

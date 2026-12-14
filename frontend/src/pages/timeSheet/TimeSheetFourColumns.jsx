@@ -21,7 +21,12 @@ import TimeSelect from "./TimeSelect";
 import { measureTextWidth } from "../../utils/measureTextWidth.js";
 import { fetchMyTimesheet, saveTimesheetDraft } from "../../utils/timeSheetExport";
 
-import { TIMESHEET_GAP, TIMESHEET_WEEKEND_GAP, DISPLAY_ROWS_PER_WEEK } from "../../utils/timesheetLayout";
+import {
+  TIMESHEET_GAP,
+  TIMESHEET_WEEKEND_GAP,
+  DISPLAY_ROWS_PER_WEEK,
+  MOBILE_TIMESHEET_CONTROL_HEIGHT_PX,
+} from "../../utils/timesheetLayout";
 import { UI, TEXT, STREAM, outlineBorder } from "../../utils/uiThemeTokens.js";
 
 const MAIN_AREA_BG = UI.panelBg;
@@ -300,11 +305,14 @@ export default function TimeSheetFourColumns({
   );
 
   const rowColumns = fitToWidth
-    ? "minmax(0, 1.05fr) minmax(4.25rem, 0.7fr) minmax(0, 1.35fr)"
+    ? "minmax(0, 1.05fr) minmax(4.5rem, 0.7fr) minmax(0, 1.35fr)"
     : `${dayColumnWidth}px ${timeColumnWidth}px ${projectColumnWidth}px`;
   const rowColumnGap = fitToWidth ? "6px" : "12px";
-  const selectFontSize = fitToWidth ? "0.82rem" : "0.95rem";
-  const dayFontSize = fitToWidth ? "0.72rem" : "0.82rem";
+  const selectFontSize = fitToWidth ? "0.88rem" : "0.95rem";
+  const dayFontSize = fitToWidth ? "0.8rem" : "0.82rem";
+  const weekInternalGap = fitToWidth ? 4 : autoSize ? ROW_GAP_MIN : cellGap;
+  const weekendGapHeight = fitToWidth ? 4 : TIMESHEET_WEEKEND_GAP;
+  const controlHeight = fitToWidth ? MOBILE_TIMESHEET_CONTROL_HEIGHT_PX : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -445,9 +453,10 @@ export default function TimeSheetFourColumns({
 
   const projectSelectStyle = {
     width: "100%",
+    height: controlHeight != null ? `${controlHeight}px` : undefined,
     fontSize: selectFontSize,
     fontWeight: 600,
-    padding: fitToWidth ? "4px 4px" : "5px 6px",
+    padding: fitToWidth ? "0 4px" : "5px 6px",
     borderRadius: "4px",
     border: outlineBorder,
     color: TEXT.dark,
@@ -459,7 +468,7 @@ export default function TimeSheetFourColumns({
   };
 
   const headerCell = {
-    fontSize: fitToWidth ? "0.68rem" : "0.72rem",
+    fontSize: fitToWidth ? "0.72rem" : "0.72rem",
     fontWeight: 600,
     color: TEXT.dark,
     textAlign: "center",
@@ -481,12 +490,12 @@ export default function TimeSheetFourColumns({
       background: week === 2 ? STREAM.qldRed : STREAM.vicBlue,
       margin: "0 auto",
       maxWidth: "100%",
-      fontSize: "0.82rem",
+      fontSize: fitToWidth ? "0.78rem" : "0.82rem",
       fontWeight: 600,
       textAlign: "center",
-      padding: "3px 8px",
+      padding: fitToWidth ? "2px 6px" : "3px 8px",
       lineHeight: 1.15,
-      borderRadius: "8px",
+      borderRadius: fitToWidth ? "6px" : "8px",
       boxSizing: "border-box",
       cursor: "default",
       userSelect: "none",
@@ -511,7 +520,8 @@ export default function TimeSheetFourColumns({
           gridTemplateColumns: rowColumns,
           columnGap: rowColumnGap,
           alignItems: "center",
-          padding: fitToWidth ? "3px 2px" : "4px 6px",
+          padding: fitToWidth ? "4px 2px" : "4px 6px",
+          minHeight: controlHeight != null ? `${controlHeight + 8}px` : undefined,
           flex: "0 0 auto",
           boxSizing: "border-box",
           width: fitToWidth ? "100%" : "max-content",
@@ -526,6 +536,7 @@ export default function TimeSheetFourColumns({
             alignItems: "center",
             whiteSpace: fitToWidth ? "normal" : "nowrap",
             minWidth: 0,
+            minHeight: controlHeight != null ? `${controlHeight}px` : undefined,
           }}
         >
           <span
@@ -533,7 +544,7 @@ export default function TimeSheetFourColumns({
               fontWeight: 600,
               fontSize: dayFontSize,
               color: dayTextColor,
-              lineHeight: 1.15,
+              lineHeight: 1.2,
               overflow: fitToWidth ? "hidden" : undefined,
               textOverflow: fitToWidth ? "ellipsis" : undefined,
             }}
@@ -551,7 +562,15 @@ export default function TimeSheetFourColumns({
               workMinutes: minutes,
             }))
           }
-          style={fitToWidth ? { fontSize: selectFontSize, padding: "4px 2px" } : undefined}
+          style={
+            fitToWidth
+              ? {
+                  fontSize: selectFontSize,
+                  height: `${controlHeight}px`,
+                  padding: "0 2px",
+                }
+              : undefined
+          }
         />
 
         <select
@@ -593,7 +612,7 @@ export default function TimeSheetFourColumns({
 
   function renderColumnHeaderRow() {
     return (
-      <div style={{ paddingBottom: "4px" }}>
+      <div style={{ paddingBottom: fitToWidth ? 0 : "4px" }}>
         <div
           style={{
             display: "grid",
@@ -613,8 +632,8 @@ export default function TimeSheetFourColumns({
 
   const weekPanelStyle = {
     background: MAIN_AREA_BG,
-    borderRadius: "12px",
-    padding: fitToWidth ? 8 : LAYOUT_GAP,
+    borderRadius: fitToWidth ? "10px" : "12px",
+    padding: fitToWidth ? 6 : LAYOUT_GAP,
     boxShadow: "0 2px 8px rgba(0,0,0,0.06)",
     border: outlineBorder,
     boxSizing: "border-box",
@@ -629,7 +648,7 @@ export default function TimeSheetFourColumns({
           ...weekPanelStyle,
           display: "flex",
           flexDirection: "column",
-          gap: autoSize ? ROW_GAP_MIN : cellGap,
+          gap: weekInternalGap,
           ...(autoSize
             ? { flex: "0 0 auto", width: "100%" }
             : { flex: "1 1 0", minHeight: 0, ...uniformGapStyle }),
@@ -647,7 +666,7 @@ export default function TimeSheetFourColumns({
                   key={item.key}
                   data-weekend-gap
                   aria-hidden="true"
-                  style={{ height: TIMESHEET_WEEKEND_GAP, flexShrink: 0 }}
+                  style={{ height: weekendGapHeight, flexShrink: 0 }}
                 />
               );
             }
@@ -666,7 +685,7 @@ export default function TimeSheetFourColumns({
       style={{
         display: "flex",
         flexDirection: "column",
-        gap: fitToWidth ? "12px" : "24px",
+        gap: fitToWidth ? "6px" : "24px",
         ...(autoSize ? {} : { height: "100%", minHeight: 0 }),
         width: fitToWidth ? "100%" : autoSize ? "max-content" : "100%",
         maxWidth: fitToWidth ? "100%" : undefined,
@@ -719,7 +738,7 @@ export default function TimeSheetFourColumns({
         style={{
           display: "flex",
           flexDirection: "column",
-          gap: LAYOUT_GAP,
+          gap: fitToWidth ? 6 : LAYOUT_GAP,
           ...(autoSize
             ? { flex: "0 0 auto", width: "100%" }
             : { flex: "1 1 0", minWidth: 0, minHeight: 0, width: "100%", height: "100%" }),

@@ -1,6 +1,6 @@
 import React from "react";
 import useIsMobile from "../hooks/useIsMobile";
-import { TIMESHEET_GAP } from "../utils/timesheetLayout";
+import { TIMESHEET_GAP, MOBILE_TIMESHEET_CONTROL_HEIGHT_PX } from "../utils/timesheetLayout";
 import { UI, TEXT, MENU, outlineBorder } from "../utils/uiThemeTokens";
 
 const menuItemStyle = {
@@ -70,31 +70,38 @@ export default function TimeSheetSideMenu({ onSend, onReset, sending = false }) 
   const isMobile = useIsMobile();
 
   const mobileButtonStyle = {
-    ...menuItemStyle,
-    padding: "6px 10px",
-    fontSize: "0.9rem",
-    lineHeight: 1.2,
-    minHeight: "34px",
+    height: `${MOBILE_TIMESHEET_CONTROL_HEIGHT_PX}px`,
+    padding: "0 12px",
+    fontSize: "0.88rem",
+    fontWeight: 600,
+    lineHeight: 1,
+    letterSpacing: "0.3px",
+    textAlign: "center",
+    color: TEXT.dark,
+    boxSizing: "border-box",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
   };
 
   return (
     <aside
       className="sidebar-menu"
       style={{
-        background: UI.panelBg,
-        borderRadius: isMobile ? "12px" : "16px",
+        background: isMobile ? "transparent" : UI.panelBg,
+        borderRadius: isMobile ? 0 : "16px",
         width: isMobile ? "100%" : "160px",
         minWidth: isMobile ? 0 : "160px",
         alignSelf: isMobile ? "flex-start" : "stretch",
-        boxShadow: "0 4px 24px rgba(0, 0, 0, 0.13)",
-        padding: isMobile ? "8px" : TIMESHEET_GAP,
+        boxShadow: isMobile ? "none" : "0 4px 24px rgba(0, 0, 0, 0.13)",
+        padding: isMobile ? 0 : TIMESHEET_GAP,
         boxSizing: "border-box",
         flexShrink: 0,
         display: "flex",
         flexDirection: isMobile ? "row" : "column",
         alignItems: isMobile ? "center" : "stretch",
         gap: isMobile ? "8px" : TIMESHEET_GAP,
-        border: outlineBorder,
+        border: isMobile ? "none" : outlineBorder,
       }}
     >
       {isMobile ? (
@@ -108,7 +115,7 @@ export default function TimeSheetSideMenu({ onSend, onReset, sending = false }) 
               flex: 1,
               background: MENU.green,
               border: outlineBorder,
-              borderRadius: "10px",
+              borderRadius: "8px",
               cursor: sending ? "not-allowed" : "pointer",
               opacity: sending ? 0.65 : 1,
             }}
@@ -124,7 +131,7 @@ export default function TimeSheetSideMenu({ onSend, onReset, sending = false }) 
               flex: 1,
               background: MENU.green,
               border: outlineBorder,
-              borderRadius: "10px",
+              borderRadius: "8px",
               cursor: sending ? "not-allowed" : "pointer",
               opacity: sending ? 0.65 : 1,
             }}
