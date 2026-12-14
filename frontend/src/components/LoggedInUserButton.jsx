@@ -7,6 +7,7 @@ import UserSettingsModal from "./UserSettingsModal";
 import MessagesModal from "./MessagesModal";
 import TimeSheetModal from "./TimeSheetModal";
 import { useToolsAccess } from "../hooks/useToolsAccess.js";
+import useIsMobile from "../hooks/useIsMobile";
 import { MENU } from "../utils/uiThemeTokens";
 import settingsImage from "../images/Settings.png";
 
@@ -38,6 +39,7 @@ function initialFromName(name) {
 
 export default function LoggedInUserButton() {
   const location = useLocation();
+  const isMobile = useIsMobile();
   const { ready: adminReady, isAdmin } = useToolsAccess();
   const [open, setOpen] = useState(false);
   const [slideIn, setSlideIn] = useState(false);
@@ -46,7 +48,8 @@ export default function LoggedInUserButton() {
   const [timeSheetOpen, setTimeSheetOpen] = useState(false);
   const [userName, setUserName] = useState(() => getLoggedInUserName());
 
-  const show = isAuthenticated() && location.pathname !== "/";
+  // Mobile uses a simple "Logged in as" label on the menu — no avatar flyout.
+  const show = !isMobile && isAuthenticated() && location.pathname !== "/";
   const showAppSettings = adminReady && isAdmin;
   const { hasUnread, refresh: refreshUnreadCount } = useUnreadMessageCount({ enabled: show });
 

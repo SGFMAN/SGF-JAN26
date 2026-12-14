@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import salesImage from "../images/Sales.png";
 import designImage from "../images/Design.png";
@@ -6,7 +6,10 @@ import constructionImage from "../images/construciton.png";
 import useIsMobile from "../hooks/useIsMobile";
 import TimeSheetModal from "../components/TimeSheetModal";
 import { prefetchConstructionProjectsForTimeSheet } from "../utils/timeSheetProjects";
-import { MENU, UI } from "../utils/uiThemeTokens";
+import { getLoggedInUserId, getLoggedInUserName } from "../utils/auth";
+import { MENU, UI, TEXT } from "../utils/uiThemeTokens";
+
+const API_URL = "";
 
 const TILES = [
   { key: "sales", label: "Sales", src: salesImage, to: "/menu/sales" },
@@ -17,6 +20,37 @@ const TILES = [
 export default function MenuPage() {
   const isMobile = useIsMobile();
   const [timeSheetOpen, setTimeSheetOpen] = useState(false);
+  const [userName, setUserName] = useState(() => getLoggedInUserName());
+
+  useEffect(() => {
+    if (!isMobile) return undefined;
+
+    const storedName = getLoggedInUserName();
+    if (storedName) {
+      setUserName(storedName);
+      return undefined;
+    }
+
+    const userId = getLoggedInUserId();
+    if (!userId) return undefined;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/users`);
+        if (!response.ok) return;
+        const users = await response.json();
+        const user = users.find((u) => u.id === parseInt(userId, 10));
+        if (!cancelled && user?.name) setUserName(user.name);
+      } catch {
+        // ignore
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isMobile]);
 
   if (isMobile) {
     return (
@@ -27,12 +61,25 @@ export default function MenuPage() {
             inset: 0,
             background: UI.pageBg,
             display: "flex",
+            flexDirection: "column",
             alignItems: "center",
             justifyContent: "center",
+            gap: "20px",
             padding: "24px",
             boxSizing: "border-box",
           }}
         >
+          <p
+            style={{
+              margin: 0,
+              color: TEXT.dark,
+              fontSize: "1rem",
+              fontWeight: 500,
+              textAlign: "center",
+            }}
+          >
+            Logged in as: {userName || "User"}
+          </p>
           <button
             type="button"
             onClick={() => {
