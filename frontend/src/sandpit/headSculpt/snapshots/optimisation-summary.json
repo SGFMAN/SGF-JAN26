@@ -1,0 +1,30 @@
+{
+  "iterations": 155,
+  "maxIterations": 160,
+  "initialMatchScore": 26.4,
+  "finalMatchScore": 42.93,
+  "score": 2.4163,
+  "geometryChecks": {
+    "noseTipExtraRadius": 0.069,
+    "eyeSocketExtraRadius": -0.025,
+    "browExtraRadius": 0.018,
+    "chinExtraRadius": 0.028
+  },
+  "sourceAnalysis": "heuristic portrait crop; MediaPipe available in-browser",
+  "snapshotsDir": "frontend/src/sandpit/headSculpt/snapshots",
+  "preset": "autoSculpted.preset.json",
+  "remainingLimitations": [
+    "Front point-cloud understates depth; use profile/3-quarter grey views in-app.",
+    "Side/rear skull depth are anatomical priors, not photo-measured.",
+    "Mustache hides upper-lip contour — may need manual lip tweak.",
+    "Glasses are texture-only; sockets estimated behind lenses.",
+    "Hair volume is not sculpted as geometry."
+  ],
+  "manualRefinementHints": [
+    "Neutral grey + profile for nose projection",
+    "Eye socket depth with texture off",
+    "Jaw width vs hair silhouette",
+    "Chin vertical vs mustache/lip landmarks",
+    "Re-run Auto Sculpt after nudging 2D landmarks"
+  ]
+}

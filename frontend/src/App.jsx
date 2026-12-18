@@ -56,7 +56,7 @@ import ColoursPortal from "./pages/ColoursPortal";
 import ThreeDVisPortal from "./pages/ThreeDVisPortal";
 import EmailGenerator from "./pages/EmailGenerator";
 import Maps from "./pages/Maps";
-import Dan from "./pages/Dan";
+import LittleLadPage from "./pages/LittleLadPage";
 import ConceptClientView from "./pages/ConceptClientView";
 import MapsRecent from "./pages/MapsRecent";
 import { EmailSendOverlayProvider } from "./components/EmailSendOverlay";
@@ -168,7 +168,7 @@ export default function App() {
             <Route path="/sales-projects-overview" element={<Auth><SalesAccessRoute><SalesProjectsOverview /></SalesAccessRoute></Auth>} />
             <Route path="/sales-breakdowns" element={<Auth><SalesAccessRoute><SalesBreakdowns /></SalesAccessRoute></Auth>} />
             <Route path="/email-generator" element={<Auth><AdminAccessRoute><EmailGenerator /></AdminAccessRoute></Auth>} />
-            <Route path="/dan" element={<Auth><AdminAccessRoute><Dan /></AdminAccessRoute></Auth>} />
+            <Route path="/little-lad" element={<Auth><AdminAccessRoute><LittleLadPage /></AdminAccessRoute></Auth>} />
             <Route path="/maps" element={<Auth><AdminAccessRoute><Maps /></AdminAccessRoute></Auth>} />
             <Route path="/maps/recent" element={<Auth><AdminAccessRoute><MapsRecent /></AdminAccessRoute></Auth>} />
             <Route path="/maps/sold-projects" element={<Auth><AdminAccessRoute><Maps /></AdminAccessRoute></Auth>} />

@@ -8,9 +8,12 @@
     "dev:clean": "node -e \"try{require('fs').rmSync('node_modules/.vite',{recursive:true,force:true})}catch(e){}\" && vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "auto-sculpt": "node scripts/runAutoSculpt.mjs",
+    "auto-sculpt:snaps": "node scripts/renderAutoSculptSnapshots.mjs"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "^1.4.0",
     "@tiptap/extension-link": "^3.29.2",
     "@tiptap/pm": "^3.29.2",
     "@tiptap/react": "^3.29.2",

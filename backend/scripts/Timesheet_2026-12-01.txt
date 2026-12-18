@@ -1,0 +1,92 @@
+Employee Co./Last Name	{}	Payroll Category	Date	Units
+Roxburgh	Arran	Base Hourly	02/12/2026	8.00000000
+Roxburgh	Arran	Base Hourly	03/12/2026	8.00000000
+Roxburgh	Arran	Base Hourly	04/12/2026	8.00000000
+Roxburgh	Arran	Base Hourly	07/12/2026	8.00000000
+Roxburgh	Arran	Base Hourly	08/12/2026	8.00000000
+Roxburgh	Arran	Base Hourly	09/12/2026	8.00000000
+Roxburgh	Arran	Base Hourly	10/12/2026	8.00000000
+Roxburgh	Arran	Base Hourly	11/12/2026	8.00000000
+Roxburgh	Arran	Base Hourly	14/12/2026	8.00000000
+Roxburgh	Arran	Base Hourly	15/12/2026	8.00000000
+Donnan	Andrew Benjamin	Base Hourly	02/12/2026	8.00000000
+Donnan	Andrew Benjamin	Base Hourly	03/12/2026	8.00000000
+Donnan	Andrew Benjamin	Base Hourly	04/12/2026	8.00000000
+Donnan	Andrew Benjamin	Base Hourly	07/12/2026	8.00000000
+Donnan	Andrew Benjamin	Base Hourly	08/12/2026	8.00000000
+Donnan	Andrew Benjamin	Base Hourly	09/12/2026	8.00000000
+Donnan	Andrew Benjamin	Base Hourly	10/12/2026	8.00000000
+Donnan	Andrew Benjamin	Base Hourly	11/12/2026	8.00000000
+Donnan	Andrew Benjamin	Base Hourly	14/12/2026	8.00000000
+Donnan	Andrew Benjamin	Base Hourly	15/12/2026	8.00000000
+Smith	Cooper	Base Hourly	02/12/2026	8.00000000
+Smith	Cooper	Base Hourly	03/12/2026	8.00000000
+Smith	Cooper	Base Hourly	04/12/2026	8.00000000
+Smith	Cooper	Base Hourly	07/12/2026	8.00000000
+Smith	Cooper	Base Hourly	08/12/2026	8.00000000
+Smith	Cooper	Base Hourly	09/12/2026	8.00000000
+Smith	Cooper	Base Hourly	10/12/2026	8.00000000
+Smith	Cooper	Base Hourly	11/12/2026	8.00000000
+Smith	Cooper	Base Hourly	14/12/2026	8.00000000
+Smith	Cooper	Base Hourly	15/12/2026	8.00000000
+Gialis	George	Base Hourly	02/12/2026	8.00000000
+Gialis	George	Base Hourly	03/12/2026	8.00000000
+Gialis	George	Base Hourly	04/12/2026	8.00000000
+Gialis	George	Base Hourly	07/12/2026	8.00000000
+Gialis	George	Base Hourly	08/12/2026	8.00000000
+Gialis	George	Base Hourly	09/12/2026	8.00000000
+Gialis	George	Base Hourly	10/12/2026	8.00000000
+Gialis	George	Base Hourly	11/12/2026	8.00000000
+Gialis	George	Base Hourly	14/12/2026	8.00000000
+Gialis	George	Base Hourly	15/12/2026	8.00000000
+Davey	Jake	Base Hourly	02/12/2026	8.00000000
+Davey	Jake	Base Hourly	03/12/2026	8.00000000
+Davey	Jake	Base Hourly	04/12/2026	8.00000000
+Davey	Jake	Base Hourly	07/12/2026	8.00000000
+Davey	Jake	Base Hourly	08/12/2026	8.00000000
+Davey	Jake	Base Hourly	09/12/2026	8.00000000
+Davey	Jake	Base Hourly	10/12/2026	8.00000000
+Davey	Jake	Base Hourly	11/12/2026	8.00000000
+Davey	Jake	Base Hourly	14/12/2026	8.00000000
+Davey	Jake	Base Hourly	15/12/2026	8.00000000
+Nixon	James	Base Hourly	02/12/2026	8.00000000
+Nixon	James	Base Hourly	03/12/2026	8.00000000
+Nixon	James	Holiday Pay	04/12/2026	8.00000000
+Nixon	James	Base Hourly	07/12/2026	8.00000000
+Nixon	James	Base Hourly	08/12/2026	8.00000000
+Nixon	James	Base Hourly	09/12/2026	8.00000000
+Nixon	James	Base Hourly	10/12/2026	8.00000000
+Nixon	James	Base Hourly	11/12/2026	8.00000000
+Nixon	James	Base Hourly	14/12/2026	8.00000000
+Nixon	James	Base Hourly	15/12/2026	8.00000000
+Crooks	John	Base Hourly	02/12/2026	8.00000000
+Crooks	John	Base Hourly	03/12/2026	8.00000000
+Crooks	John	Base Hourly	04/12/2026	8.00000000
+Crooks	John	Base Hourly	05/12/2026	7.00000000
+Crooks	John	Base Hourly	07/12/2026	8.00000000
+Crooks	John	Base Hourly	08/12/2026	8.00000000
+Crooks	John	Base Hourly	09/12/2026	8.00000000
+Crooks	John	Base Hourly	10/12/2026	8.00000000
+Crooks	John	Base Hourly	11/12/2026	8.00000000
+Crooks	John	Base Hourly	14/12/2026	8.00000000
+Crooks	John	Base Hourly	15/12/2026	8.00000000
+Arborea	Martino	Base Hourly	02/12/2026	8.00000000
+Arborea	Martino	Base Hourly	03/12/2026	8.00000000
+Arborea	Martino	Base Hourly	04/12/2026	8.00000000
+Arborea	Martino	Base Hourly	07/12/2026	8.00000000
+Arborea	Martino	Base Hourly	08/12/2026	8.00000000
+Arborea	Martino	Base Hourly	09/12/2026	8.00000000
+Arborea	Martino	Base Hourly	10/12/2026	8.00000000
+Arborea	Martino	Base Hourly	11/12/2026	8.00000000
+Arborea	Martino	Base Hourly	14/12/2026	8.00000000
+Arborea	Martino	Base Hourly	15/12/2026	8.00000000
+Roman	Raul	Base Hourly	02/12/2026	8.00000000
+Roman	Raul	Base Hourly	03/12/2026	8.00000000
+Roman	Raul	Base Hourly	04/12/2026	8.00000000
+Roman	Raul	Base Hourly	07/12/2026	8.00000000
+Roman	Raul	Base Hourly	08/12/2026	8.00000000
+Roman	Raul	Base Hourly	09/12/2026	8.00000000
+Roman	Raul	Base Hourly	10/12/2026	8.00000000
+Roman	Raul	Base Hourly	11/12/2026	8.00000000
+Roman	Raul	Base Hourly	14/12/2026	8.00000000
+Roman	Raul	Sick Pay	15/12/2026	8.00000000

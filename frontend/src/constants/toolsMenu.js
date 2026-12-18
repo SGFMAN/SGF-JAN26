@@ -6,7 +6,7 @@ export const TOOLS_MENU_LINKS = [
   { to: "/apply-fields", label: "Apply Fields", access: "admin" },
   { to: "/planner", label: "Planner", access: "admin" },
   { to: "/archicad-viewer", label: "Archicad 3D Viewer", access: "admin" },
-  { to: "/dan", label: "Dan", access: "admin" },
+  { to: "/little-lad", label: "Little Lad", access: "admin" },
 ];
 
 /** Admin tools only — Quick Concept lives on the Sales menu. */

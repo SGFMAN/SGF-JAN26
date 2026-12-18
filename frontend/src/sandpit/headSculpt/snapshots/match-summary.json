@@ -1,0 +1,185 @@
+{
+  "silhouetteIoU": 0.6757172131147541,
+  "params": {
+    "head": {
+      "width": 1.06,
+      "height": 1.14,
+      "depth": 1.06,
+      "skullRoundness": 0.35,
+      "foreheadProjection": 0.006,
+      "foreheadHeight": 0.025999999999999995,
+      "templeDepth": -0.022
+    },
+    "nose": {
+      "x": 0,
+      "y": 0.030000000000000027,
+      "projection": 0.034,
+      "width": 1.1250000000000002,
+      "length": 1.2500000000000004,
+      "bridgeHeight": 0.018,
+      "bridgeWidth": 0.88,
+      "tipRoundness": 0.85,
+      "nostrilWidth": 1.1250000000000002,
+      "nostrilDepth": -0.015,
+      "falloff": 0.55,
+      "softness": 0.9
+    },
+    "eyes": {
+      "spacing": 1.0833333333333335,
+      "y": -0.040000000000000036,
+      "socketDepth": -0.03,
+      "socketWidth": 1.02,
+      "socketHeight": 0.92,
+      "browProminence": 0.014,
+      "browHeight": 0,
+      "upperLid": 0.008,
+      "lowerLid": 0.005,
+      "falloff": 0.5,
+      "softness": 0.85,
+      "leftScale": 1,
+      "rightScale": 1
+    },
+    "cheeks": {
+      "prominence": 0.016,
+      "height": 0,
+      "width": 1.0999999999999999,
+      "fullness": 0.016,
+      "depression": -0.01,
+      "falloff": 0.65,
+      "softness": 0.95
+    },
+    "mouth": {
+      "x": 0,
+      "y": 0.05999999999999972,
+      "width": 1.0999999999999999,
+      "upperLip": 0.012,
+      "lowerLip": 0.016,
+      "fullness": 1.05,
+      "philtrumDepth": -0.007,
+      "cornerDepth": -0.01,
+      "falloff": 0.5,
+      "softness": 0.85
+    },
+    "jaw": {
+      "width": 1.1111111111111112,
+      "angle": 0.65,
+      "definition": 0.014,
+      "chinProjection": 0.018,
+      "chinWidth": 0.8999999999999999,
+      "chinHeight": 1.02,
+      "chinY": 0,
+      "falloff": 0.7,
+      "softness": 0.9
+    },
+    "advanced": {
+      "globalStrength": 1,
+      "globalSoftness": 1,
+      "meshResolution": 112,
+      "symmetry": true,
+      "silhouetteFit": 0.98,
+      "shadeDepth": 0.032
+    }
+  },
+  "landmarks": {
+    "eyeL": {
+      "u": 0.37,
+      "v": 0.42
+    },
+    "eyeR": {
+      "u": 0.63,
+      "v": 0.42
+    },
+    "eyeInnerL": {
+      "u": 0.43,
+      "v": 0.425
+    },
+    "eyeOuterL": {
+      "u": 0.3,
+      "v": 0.42
+    },
+    "eyeInnerR": {
+      "u": 0.57,
+      "v": 0.425
+    },
+    "eyeOuterR": {
+      "u": 0.7,
+      "v": 0.42
+    },
+    "browL": {
+      "u": 0.36,
+      "v": 0.35
+    },
+    "browR": {
+      "u": 0.64,
+      "v": 0.35
+    },
+    "noseBridge": {
+      "u": 0.5,
+      "v": 0.45
+    },
+    "noseTip": {
+      "u": 0.5,
+      "v": 0.55
+    },
+    "nostrilL": {
+      "u": 0.455,
+      "v": 0.575
+    },
+    "nostrilR": {
+      "u": 0.545,
+      "v": 0.575
+    },
+    "cheekL": {
+      "u": 0.28,
+      "v": 0.52
+    },
+    "cheekR": {
+      "u": 0.72,
+      "v": 0.52
+    },
+    "mouthL": {
+      "u": 0.39,
+      "v": 0.66
+    },
+    "mouthR": {
+      "u": 0.61,
+      "v": 0.66
+    },
+    "lipUpper": {
+      "u": 0.5,
+      "v": 0.63
+    },
+    "lipLower": {
+      "u": 0.5,
+      "v": 0.7
+    },
+    "philtrum": {
+      "u": 0.5,
+      "v": 0.6
+    },
+    "chin": {
+      "u": 0.5,
+      "v": 0.84
+    },
+    "jawL": {
+      "u": 0.3,
+      "v": 0.76
+    },
+    "jawR": {
+      "u": 0.7,
+      "v": 0.76
+    },
+    "templeL": {
+      "u": 0.2,
+      "v": 0.38
+    },
+    "templeR": {
+      "u": 0.8,
+      "v": 0.38
+    },
+    "forehead": {
+      "u": 0.5,
+      "v": 0.22
+    }
+  }
+}

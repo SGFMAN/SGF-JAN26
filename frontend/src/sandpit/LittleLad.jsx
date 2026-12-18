@@ -1233,7 +1233,8 @@ function drawPivotMarker(ctx, x, y, scale, { active = false } = {}) {
   ctx.restore();
 }
 
-export default function LittleLad() {
+/** @param {{ toyOnly?: boolean }} props - toyOnly skips gift wrap/messages and starts on the dancing toy. */
+export default function LittleLad({ toyOnly = false } = {}) {
   const canvasRef = useRef(null);
   const imgRef = useRef(null);
   const rafRef = useRef(0);
@@ -1251,7 +1252,7 @@ export default function LittleLad() {
   const [ready, setReady] = useState(false);
   const [pulling, setPulling] = useState(false);
   /** paper → box → falling → open */
-  const [giftPhase, setGiftPhase] = useState("paper");
+  const [giftPhase, setGiftPhase] = useState(() => (toyOnly ? "open" : "paper"));
   const [isAdmin, setIsAdmin] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
   const [sendUsers, setSendUsers] = useState([]);
@@ -1267,8 +1268,10 @@ export default function LittleLad() {
   const [saveNote, setSaveNote] = useState("");
   const dancingRef = useRef(false);
   const t0Ref = useRef(performance.now());
-  const playModeRef = useRef("pull");
-  const giftPhaseRef = useRef("paper");
+  const playModeRef = useRef(toyOnly ? "dance" : "pull");
+  const toyOnlyRef = useRef(toyOnly);
+  const giftPhaseRef = useRef(toyOnly ? "open" : "paper");
+  toyOnlyRef.current = toyOnly;
   const giftRef = useRef({
     lidOpen: 0,
     paperDragging: false,
@@ -1305,6 +1308,7 @@ export default function LittleLad() {
   }, [giftPhase]);
 
   useEffect(() => {
+    if (toyOnly) return undefined;
     let cancelled = false;
     isUserAdmin()
       .then((admin) => {
@@ -1316,7 +1320,7 @@ export default function LittleLad() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [toyOnly]);
 
   useEffect(() => {
     dancingRef.current = pulling && !editMode && giftPhase === "open";
@@ -1479,6 +1483,21 @@ export default function LittleLad() {
         }
 
         if (phase !== "open") return;
+
+        // Toy-only: no ring — hold to dance (free animation, no cord).
+        if (toyOnlyRef.current) {
+          pullRef.current.dragging = true;
+          pullRef.current.engaged = true;
+          setPulling(true);
+          t0Ref.current = performance.now();
+          settleRef.current.active = false;
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            /* ignore */
+          }
+          return;
+        }
 
         // Ring-pull mode: grab the pull ring.
         if (playModeRef.current !== "pull") return;
@@ -1708,6 +1727,18 @@ export default function LittleLad() {
 
           if (!playable) {
             pose = restPose();
+          } else if (toyOnlyRef.current) {
+            // No string / ring — free dance while held, rest when released.
+            ring = restRing;
+            groinAnchor = base;
+            if (pull.dragging && pull.engaged) {
+              isPulling = true;
+              const dance = freeDancePose((now - t0Ref.current) / 1000);
+              // Stand on the ground — drop hang-from-ceiling offsets.
+              pose = { ...dance, hangX: 0, hangY: 0, hangRot: 0, stretch01: 0 };
+            } else {
+              pose = restPose();
+            }
           } else if (pull.dragging) {
             if (!pull.engaged) {
               // Clicked/held but not pulled yet — stay fully neutral.
@@ -1798,19 +1829,22 @@ export default function LittleLad() {
             }
             drawWhiteGiftBox(ctx, 1, fall, { body: true, lid: true });
           } else if (playable) {
+            const hideCord = hideGroinForCord && !toyOnlyRef.current;
             if (Object.keys(built).length === 0) {
               ctx.drawImage(img, 0, 0, IMG_W, IMG_H);
             } else {
-              drawHierarchy(ctx, img, pose, built, { skipGroin: hideGroinForCord });
+              drawHierarchy(ctx, img, pose, built, { skipGroin: hideCord });
             }
-            const headWorld = {
-              x: headPt.x + (pose.hangX || 0),
-              y: headPt.y + (pose.hangY || 0),
-            };
-            drawHangString(ctx, hook, headWorld, pose.stretch01 || 0);
-            ringHitRef.current = { x: ring.x, y: ring.y, r: RING_RADIUS };
-            drawPullString(ctx, groinAnchor, ring, { pulling: isPulling });
-            if (hideGroinForCord) drawGroinOnly(ctx, img, pose, built);
+            if (!toyOnlyRef.current) {
+              const headWorld = {
+                x: headPt.x + (pose.hangX || 0),
+                y: headPt.y + (pose.hangY || 0),
+              };
+              drawHangString(ctx, hook, headWorld, pose.stretch01 || 0);
+              ringHitRef.current = { x: ring.x, y: ring.y, r: RING_RADIUS };
+              drawPullString(ctx, groinAnchor, ring, { pulling: isPulling });
+              if (hideCord) drawGroinOnly(ctx, img, pose, built);
+            }
           }
         }
         ctx.restore();
@@ -2039,7 +2073,7 @@ export default function LittleLad() {
         }}
       />
 
-      {ready && giftPhase !== "falling" ? (
+      {ready && !toyOnly && giftPhase !== "falling" ? (
         <div
           style={{
             position: "absolute",
@@ -2071,7 +2105,7 @@ export default function LittleLad() {
         </div>
       ) : null}
 
-      {ready && isAdmin ? (
+      {ready && !toyOnly && isAdmin ? (
         <button
           type="button"
           onClick={openSendGift}
